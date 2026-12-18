@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+ <title id="title">Mold Lean Management</title>
+ <desc id="desc">Mold Lean Management, a production, process, blueprint and inventory management system.</desc>
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0B1220"/><stop offset=".65" stop-color="#111A2D"/><stop offset="1" stop-color="#553A27"/></linearGradient>
+  <linearGradient id="fade"><stop stop-color="#FFD18A" stop-opacity=".9"/><stop offset="1" stop-color="#FFD18A" stop-opacity=".05"/></linearGradient>
+  <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" stroke="#FFD18A" stroke-opacity=".085" stroke-width="1" fill="none"/></pattern>
+  <clipPath id="clip"><rect width="1200" height="320" rx="22"/></clipPath>
+ </defs>
+ <g clip-path="url(#clip)" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <rect width="1200" height="320" fill="url(#bg)"/>
+  <rect x="790" width="410" height="320" fill="url(#grid)"/>
+  <circle cx="1084" cy="151" r="188" stroke="#FFD18A" stroke-opacity=".08" stroke-width="1.5" fill="none"/>
+  <circle cx="1084" cy="151" r="223" stroke="#FFD18A" stroke-opacity=".045" stroke-width="1.5" fill="none"/>
+  <rect x="0" y="0" width="8" height="320" fill="#FFD18A"/>
+  <rect x="60" y="60" width="70" height="4" rx="2" fill="url(#fade)"/>
+  <text x="60" y="91" fill="#FFD18A" font-size="15" font-weight="700" letter-spacing="2">MOLD LEAN MANAGEMENT  /  FULL-STACK SYSTEM</text>
+  <text x="60" y="174" fill="#F2F6FF" font-weight="700" font-size="52" letter-spacing="-1.8">Mold Lean Management</text>
+  <text x="60" y="217" fill="#BACBE0" font-weight="400" font-size="24">Production progress · Process · Inventory</text>
+  <g transform="translate(60 246)"><rect width="76.5" height="35" rx="17.5" fill="#FFD18A" fill-opacity=".10" stroke="#FFD18A" stroke-opacity=".36"/><text x="38.25" y="23" fill="#FFD18A" text-anchor="middle" font-size="12" font-weight="700" letter-spacing=".6">VUE 3</text></g>
+<g transform="translate(146.5 246)"><rect width="127.5" height="35" rx="17.5" fill="#FFD18A" fill-opacity=".10" stroke="#FFD18A" stroke-opacity=".36"/><text x="63.75" y="23" fill="#FFD18A" text-anchor="middle" font-size="12" font-weight="700" letter-spacing=".6">SPRING BOOT</text></g>
+<g transform="translate(284 246)"><rect width="76.5" height="35" rx="17.5" fill="#FFD18A" fill-opacity=".10" stroke="#FFD18A" stroke-opacity=".36"/><text x="38.25" y="23" fill="#FFD18A" text-anchor="middle" font-size="12" font-weight="700" letter-spacing=".6">MYSQL</text></g>
+  <g transform="translate(810 46)">
+<rect x="4" y="18" width="310" height="222" rx="20" fill="#221d28" stroke="#FFD18A" stroke-opacity=".40" stroke-width="2"/>
+<rect x="22" y="38" width="274" height="40" rx="10" fill="#392a2b"/>
+<text x="37" y="63" font-size="13" font-weight="700" fill="#FFD18A" letter-spacing="1">PRODUCTION FLOW</text>
+<rect x="25" y="104" width="70" height="70" rx="12" fill="#46332d" stroke="#FFD18A" stroke-opacity=".45"/>
+<rect x="124" y="104" width="70" height="70" rx="12" fill="#46332d" stroke="#FFD18A" stroke-opacity=".65"/>
+<rect x="223" y="104" width="70" height="70" rx="12" fill="#46332d" stroke="#FFD18A" stroke-opacity=".45"/>
+<path d="M95 139h28m71 0h28" stroke="#FFD18A" stroke-opacity=".65" stroke-width="2.5" stroke-linecap="round"/><path d="m117 134 6 5-6 5m99-10 6 5-6 5" stroke="#FFD18A" stroke-width="2" fill="none" stroke-linejoin="round"/>
+<path d="M42 123h35v31H42Z M49 132h21m-21 11h14" fill="none" stroke="#FFD18A" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="159" cy="139" r="18" fill="none" stroke="#FFD18A" stroke-width="2.3"/><path d="m148 140 8 7 14-17" fill="none" stroke="#FFD18A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m238 131 20-11 20 11-20 11Zm0 10 20 11 20-11m-40 10 20 11 20-11" fill="none" stroke="#FFD18A" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60" y="196" fill="#dbb987" font-size="11" text-anchor="middle">PLAN</text><text x="159" y="196" fill="#dbb987" font-size="11" text-anchor="middle">PROCESS</text><text x="258" y="196" fill="#dbb987" font-size="11" text-anchor="middle">STOCK</text>
+<rect x="25" y="214" width="268" height="5" rx="2.5" fill="#533a32"/><rect x="25" y="214" width="177" height="5" rx="2.5" fill="#FFD18A" opacity=".8"/>
+</g>
+  <rect x=".75" y=".75" width="1198.5" height="318.5" rx="21.25" fill="none" stroke="#FFD18A" stroke-opacity=".24" stroke-width="1.5"/>
+ </g>
+</svg>
