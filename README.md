@@ -3,7 +3,7 @@
 ![Mold Lean Management — full-stack production management system](docs/branding/readme-banner.svg)
 
 <p align="center">
-  <a href="#核心功能">核心功能</a> &nbsp;·&nbsp; <a href="#技术栈">技术栈</a> &nbsp;·&nbsp; <a href="#快速开始">快速开始</a> &nbsp;·&nbsp; <a href="#api-接口文档">API 文档</a> &nbsp;·&nbsp; <a href="#构建部署">构建部署</a>
+  <a href="https://brownjasen.github.io/mold-lean-management/"><strong>🚀 在线体验</strong></a> &nbsp;·&nbsp; <a href="#核心功能">核心功能</a> &nbsp;·&nbsp; <a href="#技术栈">技术栈</a> &nbsp;·&nbsp; <a href="#快速开始">快速开始</a> &nbsp;·&nbsp; <a href="#api-接口文档">API 文档</a> &nbsp;·&nbsp; <a href="#构建部署">构建部署</a>
 </p>
 
 ---
