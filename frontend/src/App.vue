@@ -1,153 +1,214 @@
 <script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { RefreshRight } from '@element-plus/icons-vue'
+import { isMockMode, resetMockData } from './api'
+
+const route = useRoute()
+
+const activeMenu = computed(() => {
+  if (route.path.startsWith('/material')) return '/material'
+  return '/'
+})
+
+const handleResetDemo = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '确定将演示数据恢复为初始状态吗？当前浏览器本地修改将被清空。',
+      '重置演示数据',
+      { type: 'warning', confirmButtonText: '确认重置', cancelButtonText: '取消' }
+    )
+    resetMockData()
+    ElMessage.success('演示数据已重置')
+    window.location.reload()
+  } catch {
+    // cancelled
+  }
+}
 </script>
 
 <template>
-  <div id="app">
-    <el-container>
-      <el-header class="app-header">
-        <div class="header-content">
-          <div class="logo-section">
-            <div class="logo-icon">
-              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <router-link to="/" class="brand">
+            <div class="brand-mark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M2 17L12 22L22 17" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M2 12L12 17L22 12" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </div>
-            <h1>模具精益管理系统</h1>
-          </div>
-          <el-menu
-            mode="horizontal"
-            :default-active="$route.path"
-            router
-            class="nav-menu">
-            <el-menu-item index="/">
+            <div class="brand-text">
+              <span class="brand-title">模具精益生产系统</span>
+              <span class="brand-sub">MOLD LEAN MES</span>
+            </div>
+          </router-link>
+
+          <nav class="nav-links">
+            <router-link to="/" class="nav-link" :class="{ active: activeMenu === '/' }">
               生产总览
-            </el-menu-item>
-            <el-menu-item index="/material">
+            </router-link>
+            <router-link to="/material" class="nav-link" :class="{ active: activeMenu === '/material' }">
               物料管理
-            </el-menu-item>
-          </el-menu>
+            </router-link>
+          </nav>
         </div>
-      </el-header>
-      <el-main class="app-main">
-        <router-view />
-      </el-main>
-    </el-container>
+
+        <div class="header-right">
+          <el-tag v-if="isMockMode" type="warning" effect="light" round>
+            演示模式 (本地持久化)
+          </el-tag>
+          <el-tag v-else type="success" effect="light" round>
+            后端 API 已连接
+          </el-tag>
+          <el-button
+            v-if="isMockMode"
+            size="small"
+            plain
+            :icon="RefreshRight"
+            @click="handleResetDemo">
+            重置演示数据
+          </el-button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <router-view />
+    </main>
   </div>
 </template>
 
-<style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-}
-
-#app {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  height: 100vh;
-  background: #f5f7fa;
-  width: 100%;
-  overflow-x: hidden;
-}
-
-.el-container {
-  height: 100%;
+<style scoped>
+.app-shell {
+  min-height: 100vh;
+  display: flex;
   flex-direction: column;
-  width: 100% !important;
-  max-width: 100% !important;
+  background: var(--ml-bg-canvas);
 }
 
 .app-header {
-  background: #ffffff;
-  border-bottom: 1px solid #e4e7ed;
-  padding: 0;
-  height: 64px !important;
-  flex-shrink: 0;
-  width: 100% !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--ml-border);
+  height: 60px;
 }
 
-.header-content {
+.header-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 100%;
-  padding: 0 32px;
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
+  gap: 16px;
 }
 
-.logo-section {
+.header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 32px;
 }
 
-.logo-icon {
-  width: 32px;
-  height: 32px;
-  color: #409eff;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--ml-accent);
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
-.logo-icon svg {
-  width: 100%;
-  height: 100%;
+.brand-mark svg {
+  width: 18px;
+  height: 18px;
 }
 
-.logo-section h1 {
-  color: #1f2937;
-  font-size: 20px;
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.brand-sub {
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  color: var(--ml-text-muted);
+  letter-spacing: 0.08em;
 }
 
-.nav-menu {
-  background: transparent;
-  border: none;
-  flex: 1;
-  margin-left: 60px;
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.nav-menu .el-menu-item {
-  color: #6b7280;
+.nav-link {
+  text-decoration: none;
+  font-size: 14px;
   font-weight: 500;
-  font-size: 15px;
-  border-bottom: 2px solid transparent;
-  margin: 0 8px;
-  padding: 0 20px;
-  height: 64px;
-  line-height: 64px;
-  transition: all 0.2s;
+  color: var(--ml-text-secondary);
+  padding: 7px 14px;
+  border-radius: 8px;
+  transition: color 0.15s, background-color 0.15s;
 }
 
-.nav-menu .el-menu-item:hover {
-  color: #409eff;
-  background: transparent;
+.nav-link:hover {
+  color: var(--ml-accent);
+  background: var(--ml-bg-muted);
 }
 
-.nav-menu .el-menu-item.is-active {
-  color: #409eff;
-  background: transparent;
-  border-bottom-color: #409eff;
+.nav-link.active {
+  color: var(--ml-accent);
+  background: var(--ml-accent-soft);
+  font-weight: 600;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .app-main {
-  background-color: #f5f7fa;
-  padding: 24px;
-  overflow-y: auto;
   flex: 1;
-  width: 100% !important;
-  max-width: 100% !important;
+  padding: 24px;
+}
+
+@media (max-width: 768px) {
+  .header-inner {
+    padding: 0 14px;
+  }
+  .brand-sub,
+  .header-right :deep(.el-tag) {
+    display: none;
+  }
+  .app-main {
+    padding: 16px 12px;
+  }
 }
 </style>

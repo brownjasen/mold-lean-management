@@ -79,10 +79,29 @@ CREATE TABLE IF NOT EXISTS material (
     unit VARCHAR(20) COMMENT '单位',
     current_stock INT NOT NULL DEFAULT 0 COMMENT '当前库存',
     safety_stock INT NOT NULL DEFAULT 0 COMMENT '安全库存',
+    version BIGINT DEFAULT 0 COMMENT '乐观锁版本号',
     created_at DATETIME COMMENT '创建时间',
     updated_at DATETIME COMMENT '更新时间',
     INDEX idx_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物料表';
+
+-- ============================================
+-- 创建物料出入库流水表
+-- ============================================
+CREATE TABLE IF NOT EXISTS material_transaction (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
+    material_id BIGINT NOT NULL COMMENT '物料ID',
+    material_code VARCHAR(50) COMMENT '物料编号',
+    material_name VARCHAR(100) COMMENT '物料名称',
+    type VARCHAR(10) NOT NULL COMMENT '类型：IN-入库, OUT-出库',
+    quantity INT NOT NULL COMMENT '数量',
+    before_stock INT NOT NULL COMMENT '变动前库存',
+    after_stock INT NOT NULL COMMENT '变动后库存',
+    remark VARCHAR(500) COMMENT '备注',
+    created_at DATETIME NOT NULL COMMENT '创建时间',
+    INDEX idx_material_id (material_id),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物料出入库流水表';
 
 -- ============================================
 -- 插入模具数据

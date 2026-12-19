@@ -32,6 +32,9 @@ public class Material {
     @Column(name = "safety_stock", nullable = false)
     private Integer safetyStock = 0;
 
+    @Version
+    private Long version;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

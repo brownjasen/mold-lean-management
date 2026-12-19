@@ -1,18 +1,18 @@
 package com.mold.controller;
 
 import com.mold.dto.ApiResponse;
+import com.mold.dto.BlueprintRequest;
 import com.mold.entity.Blueprint;
 import com.mold.service.BlueprintService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.validation.Valid;
 import java.util.List;
 
 @RestController
 @RequestMapping("/blueprints")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class BlueprintController {
 
     private final BlueprintService blueprintService;
@@ -28,13 +28,13 @@ public class BlueprintController {
     }
 
     @PostMapping
-    public ApiResponse<Blueprint> createBlueprint(@Valid @RequestBody Blueprint blueprint) {
-        return ApiResponse.success("图纸创建成功", blueprintService.createBlueprint(blueprint));
+    public ApiResponse<Blueprint> createBlueprint(@Valid @RequestBody BlueprintRequest request) {
+        return ApiResponse.success("图纸创建成功", blueprintService.createBlueprint(request));
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<Blueprint> updateBlueprint(@PathVariable Long id, @Valid @RequestBody Blueprint blueprint) {
-        return ApiResponse.success("图纸更新成功", blueprintService.updateBlueprint(id, blueprint));
+    public ApiResponse<Blueprint> updateBlueprint(@PathVariable Long id, @Valid @RequestBody BlueprintRequest request) {
+        return ApiResponse.success("图纸更新成功", blueprintService.updateBlueprint(id, request));
     }
 
     @DeleteMapping("/{id}")

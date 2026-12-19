@@ -13,7 +13,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/molds")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class MoldController {
 
     private final MoldService moldService;

@@ -1,272 +1,506 @@
-<!-- src/views/MoldDetail.vue -->
 <template>
-  <div class="mold-detail">
-    <el-page-header @back="goBack" class="page-header">
-      <template #title>
-        <span style="font-size: 18px;">返回列表</span>
-      </template>
-      <template #content>
-        <span style="font-size: 28px; font-weight: 600;">{{ currentMold?.moldCode || '模具详情' }}</span>
-      </template>
-    </el-page-header>
+  <div class="ml-page detail-page" v-loading="loading">
+    <!-- 顶部导航与模具概况 -->
+    <div class="ml-card header-card">
+      <div class="header-top">
+        <div class="header-title-wrap">
+          <el-button :icon="ArrowLeft" plain @click="goBack">返回总览</el-button>
+          <div class="title-block">
+            <div class="code-row">
+              <h1 class="mold-code">{{ mold?.moldCode || '加载中...' }}</h1>
+              <el-tag v-if="mold" :type="getPriorityMeta(mold.priority).type" size="small" effect="light">
+                {{ getPriorityMeta(mold.priority).label }}
+              </el-tag>
+              <el-tag v-if="mold" :type="getMoldStatusMeta(mold.status).type" size="small" effect="light">
+                {{ getMoldStatusMeta(mold.status).text }}
+              </el-tag>
+            </div>
+            <div class="meta-row" v-if="mold">
+              <span>接单：{{ formatTime(mold.orderTime) }}</span>
+              <span>投产：{{ formatTime(mold.startProductionTime, '未开始') }}</span>
+              <span>完工：{{ formatTime(mold.completionTime, '进行中') }}</span>
+            </div>
+          </div>
+        </div>
 
-    <div class="mold-info" v-if="currentMold">
-      <el-card class="info-card">
-        <el-descriptions :column="3" border size="large">
-          <el-descriptions-item label="模具编号" label-class-name="label-style">
-            <span style="font-size: 18px; font-weight: 600;">{{ currentMold.moldCode }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="下单时间" label-class-name="label-style">
-            <span style="font-size: 18px;">{{ formatTime(currentMold.orderTime) }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="当前进度" label-class-name="label-style">
-            <MoldProgress :percentage="currentMold.progress" />
-          </el-descriptions-item>
-          <el-descriptions-item label="开始时间" label-class-name="label-style">
-            <span style="font-size: 18px;">{{ formatTime(currentMold.startProductionTime) }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="完成时间" label-class-name="label-style">
-            <span style="font-size: 18px;">{{ currentMold.completionTime ? formatTime(currentMold.completionTime) : '未完成' }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="状态" label-class-name="label-style">
-            <el-tag :type="getStatusType(currentMold.status)" size="large">
-              {{ getStatusText(currentMold.status) }}
-            </el-tag>
-          </el-descriptions-item>
-        </el-descriptions>
-      </el-card>
+        <div class="header-actions" v-if="mold">
+          <el-button
+            v-if="normalizeMoldStatus(mold.status) === 'PENDING'"
+            type="primary"
+            @click="handleStartMold">
+            开始生产
+          </el-button>
+          <el-button
+            v-if="normalizeMoldStatus(mold.status) === 'PROCESSING'"
+            type="success"
+            @click="handleCompleteMold">
+            标记完工
+          </el-button>
+        </div>
+      </div>
+
+      <div class="progress-banner" v-if="mold">
+        <div class="progress-label">
+          <span>总体生产进度（共 {{ processes.length }} 道工序，已完成 {{ completedProcessCount }} 道）</span>
+          <span class="progress-num">{{ mold.progress }}%</span>
+        </div>
+        <MoldProgress :percentage="mold.progress" />
+      </div>
     </div>
 
-    <!-- 工序模块 -->
-    <div class="process-modules">
-      <h2 style="font-size: 24px; margin-bottom: 20px;">工序模块</h2>
-      <el-tabs type="card" class="process-tabs">
-        <el-tab-pane v-for="module in processModules" :key="module.type" :label="module.name">
-          <ProcessList :processes="getProcessesByModule(module.type)" />
+    <!-- 工序管理 -->
+    <div class="ml-card section-card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">工序进度管理</h2>
+          <p class="section-sub">六大工序模块实时联动模具总进度，支持状态流转与负责人指派</p>
+        </div>
+        <el-button type="primary" :icon="Plus" @click="openAddProcess">新增工序</el-button>
+      </div>
+
+      <el-tabs v-model="activeTab" class="module-tabs">
+        <el-tab-pane name="ALL">
+          <template #label>
+            全部工序
+            <span class="tab-badge">{{ completedProcessCount }}/{{ processes.length }}</span>
+          </template>
+          <ProcessList :processes="processes" @updated="fetchData" @edit="openEditProcess" />
+        </el-tab-pane>
+
+        <el-tab-pane v-for="mod in MODULE_TYPES" :key="mod.type" :name="mod.type">
+          <template #label>
+            {{ mod.name }}
+            <span class="tab-badge">
+              {{ getCompletedCountByModule(mod.type) }}/{{ getProcessesByModule(mod.type).length }}
+            </span>
+          </template>
+          <ProcessList
+            :processes="getProcessesByModule(mod.type)"
+            @updated="fetchData"
+            @edit="openEditProcess" />
         </el-tab-pane>
       </el-tabs>
     </div>
 
-    <!-- 图纸信息 -->
-    <div class="blueprint-section" v-if="currentMold">
-      <h2 style="font-size: 24px; margin-bottom: 20px;">设计图纸</h2>
-      <BlueprintList :blueprints="blueprints || []" />
+    <!-- 图纸管理 -->
+    <div class="ml-card section-card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">设计图纸管理</h2>
+          <p class="section-sub">点击图纸卡片可查看详情、版本号与源文件链接</p>
+        </div>
+        <el-button type="primary" plain :icon="Plus" @click="openAddBlueprint">新增图纸</el-button>
+      </div>
+
+      <BlueprintList :blueprints="blueprints" @updated="fetchData" @edit="openEditBlueprint" />
     </div>
+
+    <!-- 新增/编辑工序弹窗 -->
+    <el-dialog
+      v-model="processDialogVisible"
+      :title="editingProcessId ? '编辑工序' : '新增工序'"
+      width="460px"
+      destroy-on-close>
+      <el-form ref="processFormRef" :model="processForm" :rules="processRules" label-width="90px">
+        <el-form-item label="工序名称" prop="name">
+          <el-input v-model="processForm.name" placeholder="例如：粗加工、热处理、首次试模" />
+        </el-form-item>
+        <el-form-item label="所属模块" prop="moduleType">
+          <el-select v-model="processForm.moduleType" style="width: 100%">
+            <el-option
+              v-for="mod in MODULE_TYPES"
+              :key="mod.type"
+              :label="mod.name"
+              :value="mod.type" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="负责人">
+          <el-input v-model="processForm.operator" placeholder="请输入操作负责人姓名" />
+        </el-form-item>
+        <el-form-item v-if="editingProcessId" label="当前状态">
+          <el-select v-model="processForm.status" style="width: 100%">
+            <el-option label="未开始" value="PENDING" />
+            <el-option label="进行中" value="PROCESSING" />
+            <el-option label="已完成" value="COMPLETED" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="processDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="savingProcess" @click="submitProcess">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 新增/编辑图纸弹窗 -->
+    <el-dialog
+      v-model="blueprintDialogVisible"
+      :title="editingBlueprintId ? '编辑图纸' : '新增图纸'"
+      width="480px"
+      destroy-on-close>
+      <el-form ref="blueprintFormRef" :model="blueprintForm" :rules="blueprintRules" label-width="90px">
+        <el-form-item label="图纸名称" prop="name">
+          <el-input v-model="blueprintForm.name" placeholder="例如：模具总装图" />
+        </el-form-item>
+        <el-form-item label="版本号" prop="version">
+          <el-input v-model="blueprintForm.version" placeholder="例如：V1.0" />
+        </el-form-item>
+        <el-form-item label="文件链接">
+          <el-input v-model="blueprintForm.url" placeholder="https://... 或 /uploads/..." />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="blueprintDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="savingBlueprint" @click="submitBlueprint">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowLeft, Plus } from '@element-plus/icons-vue'
 import MoldProgress from '../components/MoldProgress.vue'
 import ProcessList from '../components/ProcessList.vue'
 import BlueprintList from '../components/BlueprintList.vue'
-import dayjs from 'dayjs'
-import { moldApi, processApi, blueprintApi } from '../api'
+import { blueprintApi, moldApi, processApi } from '../api'
+import {
+  MODULE_TYPES,
+  formatTime,
+  getMoldStatusMeta,
+  getPriorityMeta,
+  normalizeModuleType,
+  normalizeMoldStatus,
+  normalizeProcessStatus
+} from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
 
-const currentMold = ref(null)
+const loading = ref(false)
+const mold = ref(null)
 const processes = ref([])
 const blueprints = ref([])
+const activeTab = ref('ALL')
 
-// 获取数据
+// Process dialog
+const processDialogVisible = ref(false)
+const editingProcessId = ref(null)
+const savingProcess = ref(false)
+const processFormRef = ref(null)
+const processForm = ref({
+  name: '',
+  moduleType: 'FRAME',
+  operator: '',
+  status: 'PENDING'
+})
+const processRules = {
+  name: [{ required: true, message: '请输入工序名称', trigger: 'blur' }],
+  moduleType: [{ required: true, message: '请选择所属模块', trigger: 'change' }]
+}
+
+// Blueprint dialog
+const blueprintDialogVisible = ref(false)
+const editingBlueprintId = ref(null)
+const savingBlueprint = ref(false)
+const blueprintFormRef = ref(null)
+const blueprintForm = ref({
+  name: '',
+  version: 'V1.0',
+  url: ''
+})
+const blueprintRules = {
+  name: [{ required: true, message: '请输入图纸名称', trigger: 'blur' }],
+  version: [{ required: true, message: '请输入版本号', trigger: 'blur' }]
+}
+
+const completedProcessCount = computed(
+  () => processes.value.filter(p => normalizeProcessStatus(p.status) === 'COMPLETED').length
+)
+
+const getProcessesByModule = (moduleType) =>
+  processes.value.filter(p => normalizeModuleType(p.moduleType) === moduleType)
+
+const getCompletedCountByModule = (moduleType) =>
+  getProcessesByModule(moduleType).filter(p => normalizeProcessStatus(p.status) === 'COMPLETED').length
+
 const fetchData = async () => {
+  const id = route.params.id
+  loading.value = true
   try {
-    const id = route.params.id
     const [moldRes, processesRes, blueprintsRes] = await Promise.all([
       moldApi.getById(id),
       processApi.getByMoldId(id),
       blueprintApi.getByMoldId(id)
     ])
-    currentMold.value = moldRes ? {
-      ...moldRes,
-      status: moldRes.status?.toLowerCase()
-    } : null
-    // 转换 moduleType 为小写，匹配前端的模块类型
-    const moduleTypeMap = {
-      'FRAME': 'frame',
-      'MAIN_PARTS': 'mainParts',
-      'ACCESSORIES': 'accessories',
-      'ASSEMBLY': 'assembly',
-      'TESTING': 'testing',
-      'REPAIR': 'repair'
-    }
-    const statusMap = {
-      'PENDING': 'notStarted',
-      'PROCESSING': 'inProgress',
-      'COMPLETED': 'completed'
-    }
+    mold.value = moldRes
+      ? { ...moldRes, status: normalizeMoldStatus(moldRes.status) }
+      : null
     processes.value = (processesRes || []).map(p => ({
       ...p,
-      moduleType: moduleTypeMap[p.moduleType] || p.moduleType,
-      status: statusMap[p.status] || p.status?.toLowerCase()
+      moduleType: normalizeModuleType(p.moduleType),
+      status: normalizeProcessStatus(p.status)
     }))
     blueprints.value = blueprintsRes || []
   } catch (error) {
-    console.error('获取数据失败:', error)
+    ElMessage.error(error.message || '获取模具详情失败')
+  } finally {
+    loading.value = false
   }
 }
 
-onMounted(() => {
-  fetchData()
-})
-
-const processModules = [
-  { type: 'frame', name: '模架' },
-  { type: 'mainParts', name: '三大件' },
-  { type: 'accessories', name: '辅料' },
-  { type: 'assembly', name: '组装' },
-  { type: 'testing', name: '试模' },
-  { type: 'repair', name: '返修' }
-]
-
-const formatTime = (timestamp) => {
-  return timestamp ? dayjs(timestamp).format('YYYY-MM-DD HH:mm') : '未开始'
-}
-
-const getProcessesByModule = (moduleType) => {
-  return processes.value.filter(p => p.moduleType === moduleType)
-}
+onMounted(fetchData)
 
 const goBack = () => {
-  router.back()
+  router.push('/')
 }
 
-const getStatusType = (status) => {
-  const types = {
-    'processing': 'warning',
-    'completed': 'success',
-    'pending': 'info'
+const handleStartMold = async () => {
+  try {
+    await moldApi.start(mold.value.id)
+    ElMessage.success('已开始生产')
+    await fetchData()
+  } catch (error) {
+    ElMessage.error(error.message || '操作失败')
   }
-  return types[status] || 'info'
 }
 
-const getStatusText = (status) => {
-  const texts = {
-    'processing': '生产中',
-    'completed': '已完成',
-    'pending': '待开始'
+const handleCompleteMold = async () => {
+  try {
+    await ElMessageBox.confirm('确定将此模具标记为已完工吗？进度将设为 100%。', '完工确认', {
+      type: 'info',
+      confirmButtonText: '确认完工',
+      cancelButtonText: '取消'
+    })
+    await moldApi.complete(mold.value.id)
+    ElMessage.success('模具已标记完工')
+    await fetchData()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.message || '操作失败')
+    }
   }
-  return texts[status] || '未知'
+}
+
+const openAddProcess = () => {
+  editingProcessId.value = null
+  processForm.value = {
+    name: '',
+    moduleType: activeTab.value !== 'ALL' ? activeTab.value : 'FRAME',
+    operator: '',
+    status: 'PENDING'
+  }
+  processDialogVisible.value = true
+}
+
+const openEditProcess = (row) => {
+  editingProcessId.value = row.id
+  processForm.value = {
+    name: row.name,
+    moduleType: normalizeModuleType(row.moduleType),
+    operator: row.operator || '',
+    status: normalizeProcessStatus(row.status)
+  }
+  processDialogVisible.value = true
+}
+
+const submitProcess = async () => {
+  if (!processFormRef.value) return
+  try {
+    await processFormRef.value.validate()
+  } catch {
+    return
+  }
+
+  savingProcess.value = true
+  try {
+    const payload = {
+      moldId: Number(route.params.id),
+      name: processForm.value.name,
+      moduleType: processForm.value.moduleType,
+      operator: processForm.value.operator,
+      status: editingProcessId.value ? processForm.value.status : undefined
+    }
+    if (editingProcessId.value) {
+      await processApi.update(editingProcessId.value, payload)
+      ElMessage.success('工序已更新')
+    } else {
+      await processApi.create(payload)
+      ElMessage.success('工序已添加')
+    }
+    processDialogVisible.value = false
+    await fetchData()
+  } catch (error) {
+    ElMessage.error(error.message || '保存工序失败')
+  } finally {
+    savingProcess.value = false
+  }
+}
+
+const openAddBlueprint = () => {
+  editingBlueprintId.value = null
+  blueprintForm.value = {
+    name: '',
+    version: 'V1.0',
+    url: ''
+  }
+  blueprintDialogVisible.value = true
+}
+
+const openEditBlueprint = (bp) => {
+  editingBlueprintId.value = bp.id
+  blueprintForm.value = {
+    name: bp.name,
+    version: bp.version,
+    url: bp.url || ''
+  }
+  blueprintDialogVisible.value = true
+}
+
+const submitBlueprint = async () => {
+  if (!blueprintFormRef.value) return
+  try {
+    await blueprintFormRef.value.validate()
+  } catch {
+    return
+  }
+
+  savingBlueprint.value = true
+  try {
+    const payload = {
+      moldId: Number(route.params.id),
+      name: blueprintForm.value.name,
+      version: blueprintForm.value.version,
+      url: blueprintForm.value.url
+    }
+    if (editingBlueprintId.value) {
+      await blueprintApi.update(editingBlueprintId.value, payload)
+      ElMessage.success('图纸已更新')
+    } else {
+      await blueprintApi.create(payload)
+      ElMessage.success('图纸已添加')
+    }
+    blueprintDialogVisible.value = false
+    await fetchData()
+  } catch (error) {
+    ElMessage.error(error.message || '保存图纸失败')
+  } finally {
+    savingBlueprint.value = false
+  }
 }
 </script>
 
 <style scoped>
-.mold-detail {
-  max-width: 1200px;
-  margin: 0 auto;
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.page-header {
-  margin-bottom: 20px;
+.header-card,
+.section-card {
+  padding: 20px 24px;
 }
 
-:deep(.el-page-header__title) {
-  font-size: 14px;
-  color: #6b7280;
-  font-weight: 500;
+.header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
-:deep(.el-page-header__content) {
-  font-size: 20px;
+.header-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mold-code {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+}
+
+.meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--ml-text-muted);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress-banner {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ml-border);
+}
+
+.progress-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--ml-text-secondary);
+  margin-bottom: 8px;
+}
+
+.progress-num {
+  font-weight: 700;
+  color: var(--ml-text-primary);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.section-title {
+  font-size: 17px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--ml-text-primary);
 }
 
-.info-card {
-  margin-bottom: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  overflow: hidden;
+.section-sub {
+  font-size: 12px;
+  color: var(--ml-text-muted);
+  margin-top: 2px;
 }
 
-:deep(.el-descriptions) {
-  font-size: 14px;
-}
-
-:deep(.el-descriptions__label) {
-  font-weight: 600;
-  color: #6b7280;
-  background: #f9fafb;
-}
-
-:deep(.el-descriptions__content) {
-  color: #1f2937;
-}
-
-:deep(.el-descriptions__cell) {
-  padding: 14px 16px;
-}
-
-.process-modules {
-  margin-bottom: 24px;
-}
-
-.process-modules h2 {
-  font-size: 18px;
-  font-weight: 600;
-  color: #1f2937;
-  margin-bottom: 16px;
-}
-
-:deep(.el-tabs--card) {
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-:deep(.el-tabs__header) {
-  margin: 0;
-  border-bottom: 1px solid #e5e7eb;
-  background: #f9fafb;
-}
-
-:deep(.el-tabs__nav) {
-  border: none;
-}
-
-:deep(.el-tabs__item) {
-  font-size: 14px;
-  font-weight: 500;
-  color: #6b7280;
-  border: none;
-  padding: 0 24px;
-  height: 44px;
-  line-height: 44px;
-  transition: all 0.2s;
-}
-
-:deep(.el-tabs__item:hover) {
-  color: #409eff;
-}
-
-:deep(.el-tabs__item.is-active) {
-  color: #409eff;
-  background: #ffffff;
-  border-bottom: 2px solid #409eff;
-}
-
-:deep(.el-tabs__content) {
-  padding: 0;
-}
-
-.blueprint-section h2 {
-  font-size: 18px;
-  font-weight: 600;
-  color: #1f2937;
-  margin-bottom: 16px;
-}
-
-:deep(.el-tag) {
-  border-radius: 6px;
-  border: none;
-  font-weight: 500;
-}
-
-:deep(.el-button) {
-  border-radius: 6px;
+.tab-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  border-radius: 99px;
+  background: var(--ml-bg-muted);
+  color: var(--ml-text-secondary);
 }
 </style>

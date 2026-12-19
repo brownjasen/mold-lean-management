@@ -1,48 +1,78 @@
-<!-- src/components/ProcessList.vue -->
 <template>
   <div class="process-list">
-    <el-table :data="processes" border stripe size="large">
+    <el-table :data="processes" stripe border style="width: 100%" empty-text="暂无工序，请点击上方按钮添加">
       <el-table-column label="工序名称" prop="name" min-width="150">
         <template #default="{ row }">
-          <span style="font-size: 18px; font-weight: 600;">{{ row.name }}</span>
+          <span class="process-name">{{ row.name }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="负责人" prop="operator" min-width="120">
+
+      <el-table-column label="所属模块" min-width="110" align="center">
         <template #default="{ row }">
-          <span style="font-size: 16px;">{{ row.operator }}</span>
+          <el-tag size="small" type="info" effect="plain">
+            {{ getModuleLabel(row.moduleType) }}
+          </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="状态" min-width="120" align="center">
+
+      <el-table-column label="负责人" min-width="110" align="center">
+        <template #default="{ row }">
+          <span>{{ row.operator || '未指派' }}</span>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="状态" min-width="100" align="center">
         <template #default="{ row }">
           <ProcessStatusTag :status="row.status" />
         </template>
       </el-table-column>
-      <el-table-column label="开始时间" min-width="180">
+
+      <el-table-column label="开始时间" min-width="145">
         <template #default="{ row }">
-          <span style="font-size: 16px;">{{ formatTime(row.startTime) }}</span>
+          <span class="time-text">{{ formatTime(row.startTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="完成时间" min-width="180">
+
+      <el-table-column label="完成时间" min-width="145">
         <template #default="{ row }">
-          <span style="font-size: 16px;">{{ formatTime(row.endTime) }}</span>
+          <span class="time-text">{{ formatTime(row.endTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" min-width="150" align="center">
+
+      <el-table-column label="耗时" min-width="100" align="center">
         <template #default="{ row }">
-          <el-button 
-            size="large" 
-            v-if="row.status === 'pending'"
-            @click="handleStart(row)">
-            开始
-          </el-button>
-          <el-button 
-            size="large" 
-            type="success"
-            v-if="row.status === 'processing'"
-            @click="handleComplete(row)">
-            完成
-          </el-button>
-          <el-tag v-if="row.status === 'completed'" type="success" size="large">已完成</el-tag>
+          <span class="duration-text">{{ formatDuration(row.startTime, row.endTime) }}</span>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="操作" min-width="200" fixed="right">
+        <template #default="{ row }">
+          <div class="row-actions">
+            <el-button
+              v-if="normalizeProcessStatus(row.status) === 'PENDING'"
+              size="small"
+              type="primary"
+              plain
+              :loading="busyId === row.id"
+              @click="handleStart(row)">
+              开始
+            </el-button>
+            <el-button
+              v-if="normalizeProcessStatus(row.status) === 'PROCESSING'"
+              size="small"
+              type="success"
+              plain
+              :loading="busyId === row.id"
+              @click="handleComplete(row)">
+              完成
+            </el-button>
+            <el-button size="small" link type="primary" @click="emit('edit', row)">
+              编辑
+            </el-button>
+            <el-button size="small" link type="danger" @click="handleDelete(row)">
+              删除
+            </el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -50,51 +80,87 @@
 </template>
 
 <script setup>
-import { defineProps } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import ProcessStatusTag from './ProcessStatusTag.vue'
-import dayjs from 'dayjs'
+import { processApi } from '../api'
+import {
+  formatDuration,
+  formatTime,
+  getModuleLabel,
+  normalizeProcessStatus
+} from '../utils/format'
 
-const props = defineProps({
+defineProps({
   processes: {
     type: Array,
     default: () => []
   }
 })
 
-const formatTime = (timestamp) => {
-  return timestamp ? dayjs(timestamp).format('YYYY-MM-DD HH:mm') : '-'
+const emit = defineEmits(['updated', 'edit'])
+const busyId = ref(null)
+
+const handleStart = async (row) => {
+  busyId.value = row.id
+  try {
+    await processApi.start(row.id)
+    ElMessage.success(`工序「${row.name}」已开始`)
+    emit('updated')
+  } catch (error) {
+    ElMessage.error(error.message || '开始工序失败')
+  } finally {
+    busyId.value = null
+  }
 }
 
-const handleStart = (row) => {
-  row.status = 'processing'
-  row.startTime = Date.now()
-  ElMessage.success('工序已开始')
+const handleComplete = async (row) => {
+  busyId.value = row.id
+  try {
+    await processApi.complete(row.id)
+    ElMessage.success(`工序「${row.name}」已完成`)
+    emit('updated')
+  } catch (error) {
+    ElMessage.error(error.message || '完成工序失败')
+  } finally {
+    busyId.value = null
+  }
 }
 
-const handleComplete = (row) => {
-  row.status = 'completed'
-  row.endTime = Date.now()
-  ElMessage.success('工序已完成')
+const handleDelete = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除工序「${row.name}」吗？`, '删除确认', {
+      type: 'warning',
+      confirmButtonText: '确认删除',
+      cancelButtonText: '取消'
+    })
+    await processApi.delete(row.id)
+    ElMessage.success('工序已删除')
+    emit('updated')
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.message || '删除失败')
+    }
+  }
 }
 </script>
 
 <style scoped>
-.process-list {
-  margin-top: 20px;
-}
-
-:deep(.el-table) {
-  font-size: 16px;
-}
-
-:deep(.el-table th) {
-  background: #f5f7fa;
+.process-name {
   font-weight: 600;
-  font-size: 16px;
+  color: var(--ml-text-primary);
 }
 
-:deep(.el-table td) {
-  padding: 16px 0;
+.time-text,
+.duration-text {
+  font-size: 13px;
+  color: var(--ml-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 </style>

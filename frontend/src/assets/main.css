@@ -1,38 +1,140 @@
-@import './base.css';
-
-/* 移除所有宽度限制，让页面铺满整个屏幕 */
-#app {
-  max-width: none !important;
-  width: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  font-weight: normal;
+:root {
+  --ml-bg-canvas: #f8fafc;
+  --ml-bg-surface: #ffffff;
+  --ml-bg-muted: #f1f5f9;
+  --ml-border: #e2e8f0;
+  --ml-border-strong: #cbd5e1;
+  --ml-text-primary: #0f172a;
+  --ml-text-secondary: #475569;
+  --ml-text-muted: #64748b;
+  --ml-accent: #2563eb;
+  --ml-accent-soft: #eff6ff;
+  --ml-success: #16a34a;
+  --ml-warning: #d97706;
+  --ml-danger: #dc2626;
+  --ml-radius-md: 10px;
+  --ml-radius-lg: 12px;
+  --ml-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ml-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
 }
 
-a,
-.green {
-  text-decoration: none;
-  color: hsla(160, 100%, 37%, 1);
-  transition: 0.4s;
-  padding: 3px;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-@media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ml-text-primary);
+  background: var(--ml-bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.ml-page {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.ml-card {
+  background: var(--ml-bg-surface);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-lg);
+  box-shadow: var(--ml-shadow-sm);
+}
+
+.ml-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ml-kpi-card {
+  background: var(--ml-bg-surface);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-lg);
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--ml-shadow-sm);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.ml-kpi-card:hover {
+  border-color: var(--ml-border-strong);
+  box-shadow: var(--ml-shadow-md);
+  transform: translateY(-1px);
+}
+
+.ml-kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ml-text-muted);
+  margin-bottom: 6px;
+}
+
+.ml-kpi-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-kpi-sub {
+  font-size: 12px;
+  color: var(--ml-text-muted);
+  margin-top: 4px;
+}
+
+.ml-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ml-kpi-icon.blue { background: #eff6ff; color: #2563eb; }
+.ml-kpi-icon.amber { background: #fffbeb; color: #d97706; }
+.ml-kpi-icon.green { background: #f0fdf4; color: #16a34a; }
+.ml-kpi-icon.slate { background: #f1f5f9; color: #475569; }
+.ml-kpi-icon.red { background: #fef2f2; color: #dc2626; }
+
+.ml-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ml-toolbar-left,
+.ml-toolbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 1024px) {
+  .ml-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* 移除响应式布局的限制 */
-@media (min-width: 1024px) {
-  body {
-    display: block;
-  }
-
-  #app {
-    display: block;
-    max-width: none !important;
-    width: 100% !important;
-    padding: 0 !important;
+@media (max-width: 640px) {
+  .ml-kpi-grid {
+    grid-template-columns: 1fr;
   }
 }

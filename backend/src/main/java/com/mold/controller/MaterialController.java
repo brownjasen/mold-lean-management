@@ -4,6 +4,7 @@ import com.mold.dto.ApiResponse;
 import com.mold.dto.MaterialStatistics;
 import com.mold.dto.MaterialTransactionRequest;
 import com.mold.entity.Material;
+import com.mold.entity.MaterialTransaction;
 import com.mold.service.MaterialService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +15,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/materials")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class MaterialController {
 
     private final MaterialService materialService;
@@ -44,6 +44,16 @@ public class MaterialController {
         return ApiResponse.success(materialService.searchMaterials(keyword));
     }
 
+    @GetMapping("/transactions")
+    public ApiResponse<List<MaterialTransaction>> getRecentTransactions() {
+        return ApiResponse.success(materialService.getRecentTransactions());
+    }
+
+    @GetMapping("/{id}/transactions")
+    public ApiResponse<List<MaterialTransaction>> getMaterialTransactions(@PathVariable Long id) {
+        return ApiResponse.success(materialService.getTransactionsByMaterialId(id));
+    }
+
     @PostMapping
     public ApiResponse<Material> createMaterial(@Valid @RequestBody Material material) {
         return ApiResponse.success("物料创建成功", materialService.createMaterial(material));
@@ -62,11 +72,11 @@ public class MaterialController {
 
     @PostMapping("/{id}/in")
     public ApiResponse<Material> inStock(@PathVariable Long id, @Valid @RequestBody MaterialTransactionRequest request) {
-        return ApiResponse.success("入库成功", materialService.inStock(id, request.getQuantity()));
+        return ApiResponse.success("入库成功", materialService.inStock(id, request.getQuantity(), request.getRemark()));
     }
 
     @PostMapping("/{id}/out")
     public ApiResponse<Material> outStock(@PathVariable Long id, @Valid @RequestBody MaterialTransactionRequest request) {
-        return ApiResponse.success("出库成功", materialService.outStock(id, request.getQuantity()));
+        return ApiResponse.success("出库成功", materialService.outStock(id, request.getQuantity(), request.getRemark()));
     }
 }

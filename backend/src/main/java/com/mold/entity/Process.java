@@ -1,6 +1,7 @@
 package com.mold.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -19,6 +20,11 @@ public class Process {
     @JoinColumn(name = "mold_id", nullable = false)
     @JsonIgnore
     private Mold mold;
+
+    @JsonProperty("moldId")
+    public Long getMoldId() {
+        return mold != null ? mold.getId() : null;
+    }
 
     @Column(nullable = false, length = 50)
     private String name;

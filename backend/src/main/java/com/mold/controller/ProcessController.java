@@ -1,19 +1,19 @@
 package com.mold.controller;
 
 import com.mold.dto.ApiResponse;
+import com.mold.dto.ProcessRequest;
 import com.mold.entity.Process;
 import com.mold.entity.Process.ModuleType;
 import com.mold.service.ProcessService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.validation.Valid;
 import java.util.List;
 
 @RestController
 @RequestMapping("/processes")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class ProcessController {
 
     private final ProcessService processService;
@@ -36,13 +36,13 @@ public class ProcessController {
     }
 
     @PostMapping
-    public ApiResponse<Process> createProcess(@Valid @RequestBody Process process) {
-        return ApiResponse.success("工序创建成功", processService.createProcess(process));
+    public ApiResponse<Process> createProcess(@Valid @RequestBody ProcessRequest request) {
+        return ApiResponse.success("工序创建成功", processService.createProcess(request));
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<Process> updateProcess(@PathVariable Long id, @Valid @RequestBody Process process) {
-        return ApiResponse.success("工序更新成功", processService.updateProcess(id, process));
+    public ApiResponse<Process> updateProcess(@PathVariable Long id, @Valid @RequestBody ProcessRequest request) {
+        return ApiResponse.success("工序更新成功", processService.updateProcess(id, request));
     }
 
     @DeleteMapping("/{id}")

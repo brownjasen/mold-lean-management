@@ -1,332 +1,641 @@
-<!-- src/views/Dashboard.vue -->
 <template>
-  <div class="dashboard">
-    <div class="page-header">
-      <h1>生产总览</h1>
-      <div class="stats-cards">
-        <div class="stat-card">
-          <div class="stat-icon total">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="18" height="18" rx="2"/>
-              <path d="M3 9h18M9 21V9"/>
-            </svg>
-          </div>
-          <div class="stat-content">
-            <div class="stat-value">{{ totalMolds }}</div>
-            <div class="stat-label">总模具数</div>
-          </div>
+  <div class="ml-page dashboard-page">
+    <!-- 顶部标题与操作 -->
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">生产总览看板</h1>
+        <p class="page-desc">实时监控模具生产进度、优先级调度与各阶段状态分布</p>
+      </div>
+      <div class="head-actions">
+        <el-button :icon="Download" @click="handleExport">导出 CSV</el-button>
+        <el-button type="primary" :icon="Plus" @click="openCreateDialog">新建模具</el-button>
+      </div>
+    </div>
+
+    <!-- KPI 卡片 -->
+    <div class="ml-kpi-grid">
+      <div class="ml-kpi-card">
+        <div>
+          <div class="ml-kpi-label">模具总数</div>
+          <div class="ml-kpi-value">{{ stats.totalMolds }}</div>
+          <div class="ml-kpi-sub">平均进度 {{ averageProgress }}%</div>
         </div>
-        <div class="stat-card">
-          <div class="stat-icon processing">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/>
-              <polyline points="12 6 12 12 16 14"/>
-            </svg>
-          </div>
-          <div class="stat-content">
-            <div class="stat-value">{{ processingMolds }}</div>
-            <div class="stat-label">生产中</div>
-          </div>
+        <div class="ml-kpi-icon blue">
+          <el-icon :size="22"><Box /></el-icon>
         </div>
-        <div class="stat-card">
-          <div class="stat-icon completed">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-              <polyline points="22 4 12 14.01 9 11.01"/>
-            </svg>
-          </div>
-          <div class="stat-content">
-            <div class="stat-value">{{ completedMolds }}</div>
-            <div class="stat-label">已完成</div>
-          </div>
+      </div>
+
+      <div class="ml-kpi-card">
+        <div>
+          <div class="ml-kpi-label">生产中</div>
+          <div class="ml-kpi-value">{{ stats.processingMolds }}</div>
+          <div class="ml-kpi-sub">正在车间加工</div>
         </div>
-        <div class="stat-card">
-          <div class="stat-icon pending">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="8" x2="12" y2="12"/>
-              <line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
-          </div>
-          <div class="stat-content">
-            <div class="stat-value">{{ pendingMolds }}</div>
-            <div class="stat-label">待开始</div>
-          </div>
+        <div class="ml-kpi-icon amber">
+          <el-icon :size="22"><Loading /></el-icon>
+        </div>
+      </div>
+
+      <div class="ml-kpi-card">
+        <div>
+          <div class="ml-kpi-label">已完成</div>
+          <div class="ml-kpi-value">{{ stats.completedMolds }}</div>
+          <div class="ml-kpi-sub">完成率 {{ completionRate }}%</div>
+        </div>
+        <div class="ml-kpi-icon green">
+          <el-icon :size="22"><CircleCheck /></el-icon>
+        </div>
+      </div>
+
+      <div class="ml-kpi-card">
+        <div>
+          <div class="ml-kpi-label">待开始</div>
+          <div class="ml-kpi-value">{{ stats.pendingMolds }}</div>
+          <div class="ml-kpi-sub">待排产订单</div>
+        </div>
+        <div class="ml-kpi-icon slate">
+          <el-icon :size="22"><Clock /></el-icon>
         </div>
       </div>
     </div>
 
-    <el-card class="table-card">
-      <el-table 
-        :data="moldList" 
-        style="width: 100%" 
-        :row-class-name="tableRowClassName"
+    <!-- ECharts 可视化图表 -->
+    <div class="charts-grid">
+      <div class="ml-card chart-card">
+        <div class="chart-header">
+          <span class="chart-title">模具状态分布</span>
+          <span class="chart-sub">按当前生命周期阶段统计</span>
+        </div>
+        <div ref="statusChartRef" class="chart-box"></div>
+      </div>
+
+      <div class="ml-card chart-card">
+        <div class="chart-header">
+          <span class="chart-title">各模具生产进度对比</span>
+          <span class="chart-sub">显示前 8 个订单的实时完成度</span>
+        </div>
+        <div ref="progressChartRef" class="chart-box"></div>
+      </div>
+    </div>
+
+    <!-- 模具列表卡片 -->
+    <div class="ml-card table-section">
+      <div class="ml-toolbar">
+        <div class="ml-toolbar-left">
+          <el-input
+            v-model="searchKeyword"
+            placeholder="搜索模具编号..."
+            clearable
+            :prefix-icon="Search"
+            style="width: 240px" />
+          <el-select v-model="statusFilter" placeholder="状态筛选" style="width: 140px">
+            <el-option label="全部状态" value="ALL" />
+            <el-option label="待开始" value="PENDING" />
+            <el-option label="生产中" value="PROCESSING" />
+            <el-option label="已完成" value="COMPLETED" />
+          </el-select>
+          <el-select v-model="sortBy" placeholder="排序方式" style="width: 160px">
+            <el-option label="按接单时间倒序" value="orderDesc" />
+            <el-option label="按优先级高→低" value="priorityAsc" />
+            <el-option label="按进度高→低" value="progressDesc" />
+          </el-select>
+        </div>
+        <div class="ml-toolbar-right">
+          <span class="result-count">共 {{ filteredMolds.length }} 条记录</span>
+        </div>
+      </div>
+
+      <el-table
+        v-loading="loading"
+        :data="filteredMolds"
         stripe
-        size="large">
-        <el-table-column label="模具编号" prop="moldCode" min-width="150" />
-        <el-table-column label="下单时间" min-width="180">
+        border
+        style="width: 100%"
+        empty-text="暂无符合条件的模具订单">
+        <el-table-column label="模具编号" min-width="140">
           <template #default="{ row }">
-            {{ formatTime(row.orderTime) }}
+            <button class="code-link" @click="goToDetail(row.id)">{{ row.moldCode }}</button>
           </template>
         </el-table-column>
-        <el-table-column label="开始生产时间" min-width="180">
+
+        <el-table-column label="优先级" min-width="105" align="center">
           <template #default="{ row }">
-            {{ row.startProductionTime ? formatTime(row.startProductionTime) : '未开始' }}
+            <el-tag :type="getPriorityMeta(row.priority).type" size="small" effect="light">
+              {{ getPriorityMeta(row.priority).label }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="生产进度" min-width="200">
+
+        <el-table-column label="生产进度" min-width="190">
           <template #default="{ row }">
             <MoldProgress :percentage="row.progress" />
           </template>
         </el-table-column>
-        <el-table-column label="完成时间" min-width="180">
+
+        <el-table-column label="状态" min-width="100" align="center">
           <template #default="{ row }">
-            {{ row.completionTime ? formatTime(row.completionTime) : '未完成' }}
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" min-width="120">
-          <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="large">
-              {{ getStatusText(row.status) }}
+            <el-tag :type="getMoldStatusMeta(row.status).type" size="small" effect="light">
+              {{ getMoldStatusMeta(row.status).text }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" min-width="150">
+
+        <el-table-column label="接单时间" min-width="150">
           <template #default="{ row }">
-            <el-button type="primary" size="large" @click="goToDetail(row.id)">
-              查看详情
-            </el-button>
+            <span class="time-cell">{{ formatTime(row.orderTime) }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="投产时间" min-width="150">
+          <template #default="{ row }">
+            <span class="time-cell">{{ formatTime(row.startProductionTime) }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="完工时间" min-width="150">
+          <template #default="{ row }">
+            <span class="time-cell">{{ formatTime(row.completionTime) }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" min-width="230" fixed="right">
+          <template #default="{ row }">
+            <div class="row-actions">
+              <el-button size="small" type="primary" plain @click="goToDetail(row.id)">
+                详情
+              </el-button>
+              <el-button
+                v-if="normalizeMoldStatus(row.status) === 'PENDING'"
+                size="small"
+                type="warning"
+                plain
+                @click="handleStartMold(row)">
+                投产
+              </el-button>
+              <el-button size="small" link type="primary" @click="openEditDialog(row)">
+                编辑
+              </el-button>
+              <el-button size="small" link type="danger" @click="handleDeleteMold(row)">
+                删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </div>
+
+    <!-- 新建/编辑模具弹窗 -->
+    <el-dialog
+      v-model="dialogVisible"
+      :title="isEditing ? '编辑模具信息' : '新建模具订单'"
+      width="480px"
+      destroy-on-close>
+      <el-form
+        ref="formRef"
+        :model="moldForm"
+        :rules="formRules"
+        label-width="92px">
+        <el-form-item label="模具编号" prop="moldCode">
+          <el-input v-model="moldForm.moldCode" placeholder="例如：MD-2026-006" />
+        </el-form-item>
+        <el-form-item label="优先级" prop="priority">
+          <el-select v-model="moldForm.priority" style="width: 100%">
+            <el-option :value="1" label="P1 · 紧急" />
+            <el-option :value="2" label="P2 · 高" />
+            <el-option :value="3" label="P3 · 中" />
+            <el-option :value="4" label="P4 · 低" />
+            <el-option :value="5" label="P5 · 常规" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="接单时间" prop="orderTime">
+          <el-date-picker
+            v-model="moldForm.orderTime"
+            type="datetime"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            placeholder="选择接单时间"
+            style="width: 100%" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitMoldForm">
+          {{ isEditing ? '保存修改' : '确认创建' }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import MoldProgress from '../components/MoldProgress.vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Box, CircleCheck, Clock, Download, Loading, Plus, Search } from '@element-plus/icons-vue'
+import * as echarts from 'echarts'
 import dayjs from 'dayjs'
+import MoldProgress from '../components/MoldProgress.vue'
 import { moldApi } from '../api'
+import {
+  exportToCsv,
+  formatTime,
+  getMoldStatusMeta,
+  getPriorityMeta,
+  normalizeMoldStatus
+} from '../utils/format'
 
 const router = useRouter()
 
-// 模具列表
+const loading = ref(false)
 const moldList = ref([])
-const totalMolds = ref(0)
-const processingMolds = ref(0)
-const completedMolds = ref(0)
-const pendingMolds = ref(0)
+const stats = ref({
+  totalMolds: 0,
+  processingMolds: 0,
+  completedMolds: 0,
+  pendingMolds: 0
+})
 
-// 获取数据
+const searchKeyword = ref('')
+const statusFilter = ref('ALL')
+const sortBy = ref('orderDesc')
+
+// ECharts refs
+const statusChartRef = ref(null)
+const progressChartRef = ref(null)
+let statusChart = null
+let progressChart = null
+
+// Dialog form state
+const dialogVisible = ref(false)
+const isEditing = ref(false)
+const submitting = ref(false)
+const editingId = ref(null)
+const formRef = ref(null)
+const moldForm = ref({
+  moldCode: '',
+  priority: 2,
+  orderTime: dayjs().format('YYYY-MM-DDTHH:mm:ss')
+})
+const formRules = {
+  moldCode: [{ required: true, message: '请输入模具编号', trigger: 'blur' }],
+  priority: [{ required: true, message: '请选择优先级', trigger: 'change' }]
+}
+
+const averageProgress = computed(() => {
+  if (!moldList.value.length) return 0
+  const sum = moldList.value.reduce((acc, m) => acc + (Number(m.progress) || 0), 0)
+  return Math.round(sum / moldList.value.length)
+})
+
+const completionRate = computed(() => {
+  if (!stats.value.totalMolds) return 0
+  return Math.round((stats.value.completedMolds * 100) / stats.value.totalMolds)
+})
+
+const filteredMolds = computed(() => {
+  const kw = searchKeyword.value.trim().toLowerCase()
+  const list = moldList.value.filter(m => {
+    const matchKw = !kw || (m.moldCode || '').toLowerCase().includes(kw)
+    const matchStatus =
+      statusFilter.value === 'ALL' || normalizeMoldStatus(m.status) === statusFilter.value
+    return matchKw && matchStatus
+  })
+
+  return [...list].sort((a, b) => {
+    if (sortBy.value === 'priorityAsc') {
+      return (a.priority || 99) - (b.priority || 99)
+    }
+    if (sortBy.value === 'progressDesc') {
+      return (b.progress || 0) - (a.progress || 0)
+    }
+    return dayjs(b.orderTime || 0).valueOf() - dayjs(a.orderTime || 0).valueOf()
+  })
+})
+
+const renderCharts = () => {
+  if (statusChartRef.value) {
+    if (!statusChart) {
+      statusChart = echarts.init(statusChartRef.value)
+    }
+    statusChart.setOption({
+      tooltip: { trigger: 'item', formatter: '{b}: {c} 套 ({d}%)' },
+      legend: { bottom: 0, itemWidth: 10, itemHeight: 10 },
+      color: ['#94a3b8', '#d97706', '#16a34a'],
+      series: [
+        {
+          name: '模具状态',
+          type: 'pie',
+          radius: ['50%', '72%'],
+          center: ['50%', '44%'],
+          avoidLabelOverlap: true,
+          itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+          label: { show: false },
+          data: [
+            { value: stats.value.pendingMolds, name: '待开始' },
+            { value: stats.value.processingMolds, name: '生产中' },
+            { value: stats.value.completedMolds, name: '已完成' }
+          ]
+        }
+      ]
+    })
+  }
+
+  if (progressChartRef.value) {
+    if (!progressChart) {
+      progressChart = echarts.init(progressChartRef.value)
+    }
+    const topMolds = [...moldList.value]
+      .sort((a, b) => (a.priority || 99) - (b.priority || 99))
+      .slice(0, 8)
+      .reverse()
+
+    progressChart.setOption({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 105, right: 28, top: 14, bottom: 24 },
+      xAxis: {
+        type: 'value',
+        min: 0,
+        max: 100,
+        axisLabel: { formatter: '{value}%', color: '#64748b', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#f1f5f9' } }
+      },
+      yAxis: {
+        type: 'category',
+        data: topMolds.map(m => m.moldCode),
+        axisLabel: { color: '#334155', fontSize: 12 },
+        axisLine: { lineStyle: { color: '#e2e8f0' } }
+      },
+      series: [
+        {
+          name: '进度',
+          type: 'bar',
+          barWidth: 16,
+          data: topMolds.map(m => ({
+            value: m.progress || 0,
+            itemStyle: {
+              borderRadius: [0, 6, 6, 0],
+              color:
+                m.progress >= 100 ? '#16a34a' : m.progress >= 50 ? '#2563eb' : '#d97706'
+            }
+          })),
+          label: { show: true, position: 'right', formatter: '{c}%', fontSize: 11, color: '#475569' }
+        }
+      ]
+    })
+  }
+}
+
+const handleResize = () => {
+  statusChart?.resize()
+  progressChart?.resize()
+}
+
 const fetchData = async () => {
+  loading.value = true
   try {
     const [listRes, statsRes] = await Promise.all([
       moldApi.getList(),
       moldApi.getStatistics()
     ])
-    // 转换 status 为小写，匹配前端的判断逻辑
-    const statusMap = {
-      'PENDING': 'pending',
-      'PROCESSING': 'processing',
-      'COMPLETED': 'completed'
-    }
     moldList.value = (listRes || []).map(m => ({
       ...m,
-      status: statusMap[m.status] || m.status
+      status: normalizeMoldStatus(m.status)
     }))
-    totalMolds.value = statsRes.totalMolds || 0
-    processingMolds.value = statsRes.processingMolds || 0
-    completedMolds.value = statsRes.completedMolds || 0
-    pendingMolds.value = statsRes.pendingMolds || 0
+    stats.value = {
+      totalMolds: statsRes?.totalMolds || 0,
+      processingMolds: statsRes?.processingMolds || 0,
+      completedMolds: statsRes?.completedMolds || 0,
+      pendingMolds: statsRes?.pendingMolds || 0
+    }
+    await nextTick()
+    renderCharts()
   } catch (error) {
-    console.error('获取数据失败:', error)
+    ElMessage.error(error.message || '加载模具数据失败')
+  } finally {
+    loading.value = false
   }
 }
 
 onMounted(() => {
   fetchData()
+  window.addEventListener('resize', handleResize)
 })
 
-const formatTime = (timestamp) => {
-  return dayjs(timestamp).format('YYYY-MM-DD HH:mm')
-}
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  statusChart?.dispose()
+  progressChart?.dispose()
+})
+
+watch(moldList, () => {
+  nextTick(() => renderCharts())
+})
 
 const goToDetail = (id) => {
   router.push({ name: 'moldDetail', params: { id } })
 }
 
-const getStatusType = (status) => {
-  const types = {
-    'processing': 'warning',
-    'completed': 'success',
-    'pending': 'info'
+const openCreateDialog = () => {
+  isEditing.value = false
+  editingId.value = null
+  moldForm.value = {
+    moldCode: `MD-${dayjs().format('YYYY')}-${String(moldList.value.length + 1).padStart(3, '0')}`,
+    priority: 2,
+    orderTime: dayjs().format('YYYY-MM-DDTHH:mm:ss')
   }
-  return types[status] || 'info'
+  dialogVisible.value = true
 }
 
-const getStatusText = (status) => {
-  const texts = {
-    'processing': '生产中',
-    'completed': '已完成',
-    'pending': '待开始'
+const openEditDialog = (row) => {
+  isEditing.value = true
+  editingId.value = row.id
+  moldForm.value = {
+    moldCode: row.moldCode,
+    priority: row.priority || 2,
+    orderTime: row.orderTime ? dayjs(row.orderTime).format('YYYY-MM-DDTHH:mm:ss') : dayjs().format('YYYY-MM-DDTHH:mm:ss')
   }
-  return texts[status] || '未知'
+  dialogVisible.value = true
 }
 
-const tableRowClassName = ({ row }) => {
-  if (row.status === 'completed') return 'success-row'
-  if (row.status === 'processing') return 'warning-row'
-  return ''
+const submitMoldForm = async () => {
+  if (!formRef.value) return
+  try {
+    await formRef.value.validate()
+  } catch {
+    return
+  }
+
+  submitting.value = true
+  try {
+    if (isEditing.value) {
+      await moldApi.update(editingId.value, moldForm.value)
+      ElMessage.success('模具信息已更新')
+    } else {
+      await moldApi.create(moldForm.value)
+      ElMessage.success('模具创建成功')
+    }
+    dialogVisible.value = false
+    await fetchData()
+  } catch (error) {
+    ElMessage.error(error.message || '保存失败')
+  } finally {
+    submitting.value = false
+  }
+}
+
+const handleStartMold = async (row) => {
+  try {
+    await moldApi.start(row.id)
+    ElMessage.success(`模具「${row.moldCode}」已投产`)
+    await fetchData()
+  } catch (error) {
+    ElMessage.error(error.message || '投产失败')
+  }
+}
+
+const handleDeleteMold = async (row) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定删除模具「${row.moldCode}」及其关联的工序和图纸吗？此操作不可撤销。`,
+      '删除确认',
+      { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+    )
+    await moldApi.delete(row.id)
+    ElMessage.success('模具已删除')
+    await fetchData()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.message || '删除失败')
+    }
+  }
+}
+
+const handleExport = () => {
+  if (!filteredMolds.value.length) {
+    ElMessage.warning('当前没有可导出的记录')
+    return
+  }
+  exportToCsv(
+    `模具生产清单_${dayjs().format('YYYYMMDD_HHmm')}.csv`,
+    ['模具编号', '优先级', '状态', '生产进度(%)', '接单时间', '投产时间', '完工时间'],
+    filteredMolds.value.map(m => [
+      m.moldCode,
+      getPriorityMeta(m.priority).label,
+      getMoldStatusMeta(m.status).text,
+      m.progress ?? 0,
+      formatTime(m.orderTime),
+      formatTime(m.startProductionTime),
+      formatTime(m.completionTime)
+    ])
+  )
+  ElMessage.success('CSV 报表已导出')
 }
 </script>
 
 <style scoped>
-.dashboard {
-  max-width: 1400px;
-  margin: 0 auto;
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.page-header {
-  margin-bottom: 24px;
-}
-
-.page-header h1 {
-  font-size: 24px;
-  font-weight: 600;
-  color: #1f2937;
-  margin-bottom: 20px;
-}
-
-.stats-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.stat-card {
-  background: #ffffff;
-  border-radius: 12px;
-  padding: 20px;
+.page-head {
   display: flex;
   align-items: center;
-  gap: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e5e7eb;
-  transition: all 0.2s;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.stat-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.stat-icon svg {
-  width: 24px;
-  height: 24px;
-}
-
-.stat-icon.total {
-  background: #eff6ff;
-  color: #3b82f6;
-}
-
-.stat-icon.processing {
-  background: #fef3c7;
-  color: #f59e0b;
-}
-
-.stat-icon.completed {
-  background: #d1fae5;
-  color: #10b981;
-}
-
-.stat-icon.pending {
-  background: #f3f4f6;
-  color: #6b7280;
-}
-
-.stat-content {
-  flex: 1;
-}
-
-.stat-value {
-  font-size: 28px;
+.page-title {
+  font-size: 22px;
   font-weight: 700;
-  color: #1f2937;
-  line-height: 1;
-  margin-bottom: 4px;
+  color: var(--ml-text-primary);
+  letter-spacing: -0.01em;
 }
 
-.stat-label {
-  font-size: 14px;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.table-card {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-:deep(.el-card__body) {
-  padding: 0;
-}
-
-:deep(.el-table) {
-  font-size: 14px;
-}
-
-:deep(.el-table th.el-table__cell) {
-  background: #f9fafb;
-  font-weight: 600;
+.page-desc {
   font-size: 13px;
-  color: #6b7280;
-  border-bottom: 1px solid #e5e7eb;
-  padding: 14px 0;
+  color: var(--ml-text-muted);
+  margin-top: 2px;
 }
 
-:deep(.el-table td.el-table__cell) {
-  padding: 14px 0;
-  border-bottom: 1px solid #f3f4f6;
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-:deep(.el-table__row:hover td) {
-  background: #f9fafb;
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 16px;
 }
 
-:deep(.el-table__row) {
+.chart-card {
+  padding: 18px 20px;
+}
+
+.chart-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.chart-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ml-text-primary);
+}
+
+.chart-sub {
+  font-size: 12px;
+  color: var(--ml-text-muted);
+}
+
+.chart-box {
+  height: 240px;
+  width: 100%;
+}
+
+.table-section {
+  padding: 20px;
+}
+
+.result-count {
+  font-size: 13px;
+  color: var(--ml-text-muted);
+}
+
+.code-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ml-accent);
+  font-weight: 600;
+  font-size: 14px;
   cursor: pointer;
 }
 
-:deep(.success-row) {
-  background: #f0fdf4;
+.code-link:hover {
+  text-decoration: underline;
 }
 
-:deep(.warning-row) {
-  background: #fffbeb;
+.time-cell {
+  font-size: 13px;
+  color: var(--ml-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-:deep(.el-button) {
-  border-radius: 6px;
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-:deep(.el-tag) {
-  border-radius: 6px;
-  border: none;
-  font-weight: 500;
+@media (max-width: 960px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
