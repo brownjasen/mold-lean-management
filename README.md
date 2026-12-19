@@ -3,7 +3,7 @@
 ![Mold Lean Management — full-stack production management system](docs/branding/readme-banner.svg)
 
 <p align="center">
-  <a href="https://brownjasen.github.io/mold-lean-management/"><strong>🚀 在线体验</strong></a> &nbsp;·&nbsp; <a href="#核心功能">核心功能</a> &nbsp;·&nbsp; <a href="#技术栈">技术栈</a> &nbsp;·&nbsp; <a href="#快速开始">快速开始</a> &nbsp;·&nbsp; <a href="#api-接口文档">API 文档</a> &nbsp;·&nbsp; <a href="#构建部署">构建部署</a>
+  <a href="https://brownjasen.github.io/mold-lean-management/"><strong>🚀 在线体验</strong></a> &nbsp;·&nbsp; <a href="#界面预览">界面预览</a> &nbsp;·&nbsp; <a href="#核心功能">核心功能</a> &nbsp;·&nbsp; <a href="#技术栈">技术栈</a> &nbsp;·&nbsp; <a href="#快速开始">快速开始</a> &nbsp;·&nbsp; <a href="#api-接口文档">API 文档</a> &nbsp;·&nbsp; <a href="#构建部署">构建部署</a>
 </p>
 
 ---
@@ -16,11 +16,21 @@
 
 ### 核心功能
 
-- **生产总览** - 实时监控所有模具的生产状态和进度
-- **模具管理** - 模具全生命周期管理，支持创建、编辑、删除等操作
-- **工序管理** - 六大工序模块（模架、三大件、辅料、组装、试模、返修）的进度跟踪
-- **图纸管理** - 设计图纸的版本管理和查看
-- **物料管理** - 物料库存管理、入库出库操作、库存预警
+- **生产总览与交期预警** - KPI 看板、ECharts 状态/进度可视化，自动识别逾期与临期模具订单
+- **机台排程甘特图** - 按 CNC/EDM/线切割/磨床/装配/试模展示时间轴排期、重叠避让与计划/实际工时对比
+- **模具档案与工序派工** - 客户/产品/模穴/预算档案，六大工序模块联动总进度并支持暂停/异常上报
+- **试模与修模闭环** - T0/T1/T2 试模结论、缺陷拍照上传、原因分析与整改验收状态流转
+- **物料库存与按模成本** - 安全库存预警、出库关联具体模具自动核算单模物料成本与流水审计
+- **车间移动扫码报工** - 面向手机/平板与扫码枪的大按钮开工、暂停报异常、恢复与完工报工终端
+- **JWT 鉴权与一键部署** - Spring Security + JWT 登录注册、Swagger 接口文档与 Docker Compose 全栈编排
+
+## 界面预览
+
+| 生产总览看板与交期预警 | 机台排程甘特图与工时负荷 |
+| :---: | :---: |
+| ![生产总览看板](docs/screenshots/dashboard.png) | ![机台排程甘特图](docs/screenshots/schedule-gantt.png) |
+| **模具档案、工序派工与试模/成本闭环** | **车间移动扫码报工终端** |
+| ![模具详情页](docs/screenshots/mold-detail.png) | ![车间扫码报工](docs/screenshots/shop-floor-scan.png) |
 
 ---
 
