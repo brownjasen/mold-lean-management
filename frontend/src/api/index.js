@@ -1,11 +1,15 @@
 import axios from 'axios'
 import {
+  authMock,
   moldMock,
   processMock,
   blueprintMock,
   materialMock,
   resetMockData
 } from '../mock'
+
+export const TOKEN_KEY = 'mold_lean_token'
+export const USER_KEY = 'mold_lean_user'
 
 // 通过环境变量控制是否启用模拟数据（默认连接真实后端）
 export const isMockMode = import.meta.env.VITE_USE_MOCK === 'true'
@@ -18,6 +22,19 @@ const request = axios.create({
   timeout: 10000
 })
 
+// 请求拦截器：自动携带 Bearer Token
+request.interceptors.request.use(
+  config => {
+    const token = localStorage.getItem(TOKEN_KEY)
+    if (token) {
+      config.headers = config.headers || {}
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  error => Promise.reject(error)
+)
+
 // 响应拦截器
 request.interceptors.response.use(
   response => {
@@ -28,6 +45,15 @@ request.interceptors.response.use(
     return Promise.reject(new Error(res?.message || '请求失败'))
   },
   error => {
+    const status = error?.response?.status
+    if (status === 401) {
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(USER_KEY)
+      const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+      if (!window.location.pathname.endsWith('/login')) {
+        window.location.href = `${base}/login`
+      }
+    }
     const msg = error?.response?.data?.message || error?.message || '网络请求失败'
     console.error('请求错误:', msg)
     return Promise.reject(new Error(msg))
@@ -35,6 +61,22 @@ request.interceptors.response.use(
 )
 
 export { resetMockData }
+
+// ==================== 认证 API ====================
+export const authApi = {
+  async login(data) {
+    if (isMockMode) return authMock.login(data)
+    return request.post('/auth/login', data)
+  },
+  async register(data) {
+    if (isMockMode) return authMock.register(data)
+    return request.post('/auth/register', data)
+  },
+  async me() {
+    if (isMockMode) return authMock.me(localStorage.getItem(TOKEN_KEY))
+    return request.get('/auth/me')
+  }
+}
 
 // ==================== 模具 API ====================
 export const moldApi = {

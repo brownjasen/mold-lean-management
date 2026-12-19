@@ -13,8 +13,13 @@ function createSeedState() {
       process: 17,
       blueprint: 9,
       material: 9,
-      transaction: 7
+      transaction: 7,
+      user: 3
     },
+    users: [
+      { id: 1, username: 'admin', password: 'admin123', fullName: '系统管理员', role: 'ADMIN' },
+      { id: 2, username: 'operator', password: 'operator123', fullName: '车间操作员', role: 'OPERATOR' }
+    ],
     molds: [
       {
         id: 1,
@@ -555,5 +560,55 @@ export const materialMock = {
   getRecentTransactions() {
     const state = loadState()
     return clone(state.transactions.slice(0, 50))
+  }
+}
+
+export const authMock = {
+  login({ username, password }) {
+    const state = loadState()
+    const users = state.users || createSeedState().users
+    const found = users.find(u => u.username === username && u.password === password)
+    if (!found) {
+      throw new Error('用户名或密码错误')
+    }
+    const safeUser = { id: found.id, username: found.username, fullName: found.fullName, role: found.role }
+    return {
+      token: `mock-jwt-${found.id}-${found.username}`,
+      user: safeUser
+    }
+  },
+  register({ username, password, fullName }) {
+    const state = loadState()
+    if (!state.users) state.users = createSeedState().users
+    if (!state.nextId.user) state.nextId.user = 3
+    if (state.users.some(u => u.username === username)) {
+      throw new Error(`用户名已存在: ${username}`)
+    }
+    if (!password || password.length < 6) {
+      throw new Error('密码长度至少6位')
+    }
+    const newUser = {
+      id: state.nextId.user++,
+      username: username.trim(),
+      password,
+      fullName: fullName?.trim() || username.trim(),
+      role: 'OPERATOR'
+    }
+    state.users.push(newUser)
+    saveState(state)
+    const safeUser = { id: newUser.id, username: newUser.username, fullName: newUser.fullName, role: newUser.role }
+    return {
+      token: `mock-jwt-${newUser.id}-${newUser.username}`,
+      user: safeUser
+    }
+  },
+  me(token) {
+    if (!token) throw new Error('未登录或登录已过期')
+    const state = loadState()
+    const users = state.users || createSeedState().users
+    const parts = token.split('-')
+    const id = Number(parts[2])
+    const found = users.find(u => u.id === id) || users[0]
+    return { id: found.id, username: found.username, fullName: found.fullName, role: found.role }
   }
 }

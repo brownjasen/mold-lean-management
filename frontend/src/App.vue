@@ -1,11 +1,16 @@
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { RefreshRight } from '@element-plus/icons-vue'
+import { ArrowDown, RefreshRight, SwitchButton, UserFilled } from '@element-plus/icons-vue'
 import { isMockMode, resetMockData } from './api'
+import { useAuthStore } from './stores/auth'
 
 const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+
+const isLoginPage = computed(() => route.name === 'login')
 
 const activeMenu = computed(() => {
   if (route.path.startsWith('/material')) return '/material'
@@ -26,11 +31,17 @@ const handleResetDemo = async () => {
     // cancelled
   }
 }
+
+const handleLogout = () => {
+  authStore.logout()
+  ElMessage.success('已退出登录')
+  router.replace({ name: 'login' })
+}
 </script>
 
 <template>
   <div class="app-shell">
-    <header class="app-header">
+    <header v-if="!isLoginPage" class="app-header">
       <div class="header-inner">
         <div class="header-left">
           <router-link to="/" class="brand">
@@ -58,12 +69,13 @@ const handleResetDemo = async () => {
         </div>
 
         <div class="header-right">
-          <el-tag v-if="isMockMode" type="warning" effect="light" round>
-            演示模式 (本地持久化)
+          <el-tag v-if="isMockMode" type="warning" effect="light" round class="mode-tag">
+            演示模式
           </el-tag>
-          <el-tag v-else type="success" effect="light" round>
-            后端 API 已连接
+          <el-tag v-else type="success" effect="light" round class="mode-tag">
+            API 模式
           </el-tag>
+
           <el-button
             v-if="isMockMode"
             size="small"
@@ -72,11 +84,32 @@ const handleResetDemo = async () => {
             @click="handleResetDemo">
             重置演示数据
           </el-button>
+
+          <el-dropdown v-if="authStore.isAuthenticated" trigger="click">
+            <button class="user-trigger">
+              <el-icon><UserFilled /></el-icon>
+              <span>{{ authStore.displayName }}</span>
+              <el-tag size="small" :type="authStore.isAdmin ? 'danger' : 'info'" effect="plain">
+                {{ authStore.isAdmin ? '管理员' : '操作员' }}
+              </el-tag>
+              <el-icon class="arrow-icon"><ArrowDown /></el-icon>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item disabled>
+                  账号：{{ authStore.user?.username }}
+                </el-dropdown-item>
+                <el-dropdown-item divided :icon="SwitchButton" @click="handleLogout">
+                  退出登录
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </div>
     </header>
 
-    <main class="app-main">
+    <main :class="isLoginPage ? 'login-main' : 'app-main'">
       <router-view />
     </main>
   </div>
@@ -194,9 +227,37 @@ const handleResetDemo = async () => {
   gap: 10px;
 }
 
+.user-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--ml-border);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ml-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.user-trigger:hover {
+  border-color: var(--ml-accent);
+}
+
+.arrow-icon {
+  font-size: 12px;
+  color: var(--ml-text-muted);
+}
+
 .app-main {
   flex: 1;
   padding: 24px;
+}
+
+.login-main {
+  flex: 1;
 }
 
 @media (max-width: 768px) {
@@ -204,7 +265,7 @@ const handleResetDemo = async () => {
     padding: 0 14px;
   }
   .brand-sub,
-  .header-right :deep(.el-tag) {
+  .mode-tag {
     display: none;
   }
   .app-main {

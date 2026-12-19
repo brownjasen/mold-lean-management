@@ -104,6 +104,20 @@ CREATE TABLE IF NOT EXISTS material_transaction (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物料出入库流水表';
 
 -- ============================================
+-- 创建用户表
+-- ============================================
+CREATE TABLE IF NOT EXISTS sys_user (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
+    username VARCHAR(50) NOT NULL UNIQUE COMMENT '用户名',
+    password VARCHAR(200) NOT NULL COMMENT '密码(BCrypt)',
+    full_name VARCHAR(50) COMMENT '姓名',
+    role VARCHAR(20) NOT NULL DEFAULT 'OPERATOR' COMMENT '角色：ADMIN, OPERATOR',
+    created_at DATETIME COMMENT '创建时间',
+    updated_at DATETIME COMMENT '更新时间',
+    INDEX idx_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统用户表';
+
+-- ============================================
 -- 插入模具数据
 -- ============================================
 INSERT INTO mold (id, mold_code, priority, status, progress, order_time, start_production_time, completion_time, created_at, updated_at) VALUES

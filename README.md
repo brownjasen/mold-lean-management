@@ -134,39 +134,47 @@ mold-lean-management/
 
 ## 快速开始
 
-### 1. 数据库配置
+### 方式一：Docker Compose 一键启动（推荐）
+
+```bash
+docker compose up -d --build
+```
+
+启动完成后：
+- **前端页面**：http://localhost:8088
+- **后端 API / Swagger 文档**：http://localhost:8080/api/swagger-ui.html
+- **健康检查**：http://localhost:8080/api/actuator/health
+
+#### 默认测试账号
+- 管理员：`admin` / `admin123`
+- 车间操作员：`operator` / `operator123`
+
+### 方式二：本地手动启动
+
+#### 1. 数据库配置
 
 创建数据库并执行初始化脚本：
 
 ```sql
-CREATE DATABASE mold_management DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE mold_lean_management DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-USE mold_management;
+USE mold_lean_management;
 
--- 执行 backend/src/main/resources/init.sql 建表
--- 执行 backend/src/main/resources/data.sql 初始化数据
+-- 执行 backend/src/main/resources/init.sql 建表并写入演示数据
 ```
 
-修改 `backend/src/main/resources/application.yml` 中的数据库配置：
+也可通过环境变量 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET` 覆盖 `backend/src/main/resources/application.yml` 默认配置。
 
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/mold_management
-    username: root
-    password: your_password
-```
-
-### 2. 启动后端服务
+#### 2. 启动后端服务
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-后端服务启动后访问：http://localhost:8080/api
+后端服务启动后访问：http://localhost:8080/api （Swagger UI: http://localhost:8080/api/swagger-ui.html）
 
-### 3. 启动前端服务
+#### 3. 启动前端服务
 
 ```bash
 cd frontend
@@ -183,6 +191,8 @@ npm run dev
 ### 基础信息
 
 - **Base URL**: `http://localhost:8080/api`
+- **Swagger UI**: `http://localhost:8080/api/swagger-ui.html`
+- **鉴权方式**: 除登录/注册外，请求需携带 `Authorization: Bearer <token>`
 - **响应格式**: JSON
 - **统一响应结构**:
 ```json
