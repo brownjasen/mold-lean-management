@@ -59,8 +59,11 @@ bin/
 
 # ==================== 其他 ====================
 
-# Claude
-.claude/settings.local.json
+# Claude & MCP local artifacts
+.claude/
+.claude-settings.json
+.claude-statusline.sh
+.playwright-mcp/
 
 # 临时文件
 *.swp

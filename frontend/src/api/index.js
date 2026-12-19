@@ -1,9 +1,8 @@
 import axios from 'axios'
 import * as mockData from '../mock'
 
-// 检测是否为 GitHub Pages 环境（通过检查 hostname 或直接使用模拟数据）
-// 生产环境默认使用模拟数据
-const useMockData = true  // 强制使用模拟数据用于演示
+// 通过环境变量控制是否启用模拟数据（默认连接真实后端）
+const useMockData = import.meta.env.VITE_USE_MOCK === 'true'
 
 // 创建 axios 实例 - 支持环境变量
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
@@ -12,6 +11,21 @@ const request = axios.create({
   baseURL,
   timeout: 10000
 })
+
+// 响应拦截器
+request.interceptors.response.use(
+  response => {
+    const res = response.data
+    if (res && res.code === 200) {
+      return res.data
+    }
+    return Promise.reject(new Error(res?.message || '请求失败'))
+  },
+  error => {
+    console.error('请求错误:', error)
+    return Promise.reject(error)
+  }
+)
 
 // ==================== 模具 API ====================
 export const moldApi = {

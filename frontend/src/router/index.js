@@ -21,7 +21,7 @@ const routes = [
 ]
 
 const router = createRouter({
-    history: createWebHistory('/mold-lean-management/'),
+    history: createWebHistory(import.meta.env.BASE_URL),
     routes
 })
 
