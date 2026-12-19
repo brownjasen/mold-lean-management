@@ -10,8 +10,10 @@ USE mold_lean_management;
 -- ============================================
 -- 删除已存在的表（如果需要重新初始化）
 -- ============================================
+DROP TABLE IF EXISTS trial_record;
 DROP TABLE IF EXISTS blueprint;
 DROP TABLE IF EXISTS `process`;
+DROP TABLE IF EXISTS material_transaction;
 DROP TABLE IF EXISTS material;
 DROP TABLE IF EXISTS mold;
 
@@ -21,6 +23,13 @@ DROP TABLE IF EXISTS mold;
 CREATE TABLE IF NOT EXISTS mold (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
     mold_code VARCHAR(50) NOT NULL UNIQUE COMMENT '模具编号',
+    customer_name VARCHAR(100) COMMENT '客户名称',
+    product_name VARCHAR(120) COMMENT '产品名称',
+    mold_type VARCHAR(30) COMMENT '模具类型',
+    cavity_count VARCHAR(20) COMMENT '模穴数',
+    manager VARCHAR(50) COMMENT '项目负责人',
+    due_date DATETIME COMMENT '计划交期',
+    budget_cost DECIMAL(12,2) COMMENT '预算物料成本',
     priority INT NOT NULL DEFAULT 1 COMMENT '优先级',
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING-待开始, PROCESSING-生产中, COMPLETED-已完成',
     progress INT NOT NULL DEFAULT 0 COMMENT '进度(0-100)',
@@ -42,9 +51,17 @@ CREATE TABLE IF NOT EXISTS `process` (
     name VARCHAR(50) NOT NULL COMMENT '工序名称',
     module_type VARCHAR(30) NOT NULL COMMENT '模块类型：FRAME-模架, MAIN_PARTS-三大件, ACCESSORIES-辅料, ASSEMBLY-组装, TESTING-试模, REPAIR-返修',
     operator VARCHAR(50) COMMENT '负责人',
-    status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING-未开始, PROCESSING-进行中, COMPLETED-已完成',
+    machine_code VARCHAR(50) COMMENT '加工机台',
+    planned_hours DOUBLE COMMENT '计划工时',
+    actual_hours DOUBLE COMMENT '实际工时',
+    planned_start DATETIME COMMENT '计划开始时间',
+    planned_end DATETIME COMMENT '计划完成时间',
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING-未开始, PROCESSING-进行中, PAUSED-已暂停, COMPLETED-已完成',
     start_time DATETIME COMMENT '开始时间',
+    paused_at DATETIME COMMENT '暂停时间',
     end_time DATETIME COMMENT '结束时间',
+    accumulated_minutes BIGINT DEFAULT 0 COMMENT '累计加工分钟数',
+    exception_note VARCHAR(500) COMMENT '暂停/异常说明',
     created_at DATETIME COMMENT '创建时间',
     updated_at DATETIME COMMENT '更新时间',
     FOREIGN KEY (mold_id) REFERENCES mold(id) ON DELETE CASCADE,
@@ -77,6 +94,7 @@ CREATE TABLE IF NOT EXISTS material (
     name VARCHAR(100) NOT NULL COMMENT '物料名称',
     specification VARCHAR(200) COMMENT '规格',
     unit VARCHAR(20) COMMENT '单位',
+    unit_price DECIMAL(12,2) DEFAULT 0.00 COMMENT '单价',
     current_stock INT NOT NULL DEFAULT 0 COMMENT '当前库存',
     safety_stock INT NOT NULL DEFAULT 0 COMMENT '安全库存',
     version BIGINT DEFAULT 0 COMMENT '乐观锁版本号',
@@ -93,15 +111,41 @@ CREATE TABLE IF NOT EXISTS material_transaction (
     material_id BIGINT NOT NULL COMMENT '物料ID',
     material_code VARCHAR(50) COMMENT '物料编号',
     material_name VARCHAR(100) COMMENT '物料名称',
+    mold_id BIGINT COMMENT '关联模具ID',
+    mold_code VARCHAR(50) COMMENT '关联模具编号',
     type VARCHAR(10) NOT NULL COMMENT '类型：IN-入库, OUT-出库',
     quantity INT NOT NULL COMMENT '数量',
+    unit_price DECIMAL(12,2) COMMENT '单价',
+    total_cost DECIMAL(12,2) COMMENT '总金额',
     before_stock INT NOT NULL COMMENT '变动前库存',
     after_stock INT NOT NULL COMMENT '变动后库存',
     remark VARCHAR(500) COMMENT '备注',
     created_at DATETIME NOT NULL COMMENT '创建时间',
     INDEX idx_material_id (material_id),
+    INDEX idx_mold_id (mold_id),
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物料出入库流水表';
+
+-- ============================================
+-- 创建试模与修模闭环表
+-- ============================================
+CREATE TABLE IF NOT EXISTS trial_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
+    mold_id BIGINT NOT NULL COMMENT '模具ID',
+    trial_round VARCHAR(20) NOT NULL COMMENT '试模轮次：T0/T1/T2',
+    trial_date DATETIME COMMENT '试模日期',
+    machine_code VARCHAR(50) COMMENT '试模机台',
+    result VARCHAR(20) NOT NULL COMMENT '结果：PASS/CONDITIONAL/FAIL',
+    defect_summary VARCHAR(500) COMMENT '缺陷描述',
+    root_cause VARCHAR(500) COMMENT '原因分析',
+    corrective_action VARCHAR(500) COMMENT '修模方案',
+    owner VARCHAR(50) COMMENT '整改责任人',
+    issue_status VARCHAR(20) NOT NULL DEFAULT 'OPEN' COMMENT '状态：OPEN/IN_REPAIR/VERIFIED/CLOSED',
+    photo_url LONGTEXT COMMENT '缺陷图片',
+    created_at DATETIME COMMENT '创建时间',
+    updated_at DATETIME COMMENT '更新时间',
+    INDEX idx_trial_mold_id (mold_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='试模与修模闭环表';
 
 -- ============================================
 -- 创建用户表

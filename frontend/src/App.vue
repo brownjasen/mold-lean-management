@@ -14,6 +14,8 @@ const isLoginPage = computed(() => route.name === 'login')
 
 const activeMenu = computed(() => {
   if (route.path.startsWith('/material')) return '/material'
+  if (route.path.startsWith('/schedule')) return '/schedule'
+  if (route.path.startsWith('/scan')) return '/scan'
   return '/'
 })
 
@@ -61,6 +63,12 @@ const handleLogout = () => {
           <nav class="nav-links">
             <router-link to="/" class="nav-link" :class="{ active: activeMenu === '/' }">
               生产总览
+            </router-link>
+            <router-link to="/schedule" class="nav-link" :class="{ active: activeMenu === '/schedule' }">
+              机台排程
+            </router-link>
+            <router-link to="/scan" class="nav-link" :class="{ active: activeMenu === '/scan' }">
+              扫码报工
             </router-link>
             <router-link to="/material" class="nav-link" :class="{ active: activeMenu === '/material' }">
               物料管理

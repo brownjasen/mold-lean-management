@@ -11,5 +11,7 @@ public interface MaterialTransactionRepository extends JpaRepository<MaterialTra
 
     List<MaterialTransaction> findByMaterialIdOrderByCreatedAtDesc(Long materialId);
 
+    List<MaterialTransaction> findByMoldIdOrderByCreatedAtDesc(Long moldId);
+
     List<MaterialTransaction> findTop50ByOrderByCreatedAtDesc();
 }

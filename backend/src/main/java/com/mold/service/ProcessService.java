@@ -14,7 +14,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -32,6 +34,15 @@ public class ProcessService {
         return processRepository.findByMoldIdAndModuleType(moldId, moduleType);
     }
 
+    public List<Process> getAllScheduleProcesses() {
+        List<Process> all = processRepository.findAll();
+        all.sort(Comparator.comparing(
+                p -> p.getPlannedStart() != null ? p.getPlannedStart() : p.getCreatedAt(),
+                Comparator.nullsLast(Comparator.naturalOrder())
+        ));
+        return all;
+    }
+
     public Process getProcessById(Long id) {
         return processRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("工序不存在，id: " + id));
@@ -47,6 +58,12 @@ public class ProcessService {
         process.setName(request.getName());
         process.setModuleType(request.getModuleType());
         process.setOperator(request.getOperator());
+        process.setMachineCode(request.getMachineCode());
+        process.setPlannedHours(request.getPlannedHours());
+        process.setPlannedStart(request.getPlannedStart());
+        process.setPlannedEnd(request.getPlannedEnd());
+        process.setExceptionNote(request.getExceptionNote());
+
         ProcessStatus status = request.getStatus() != null ? request.getStatus() : ProcessStatus.PENDING;
         process.setStatus(status);
         if (status == ProcessStatus.PROCESSING) {
@@ -70,23 +87,45 @@ public class ProcessService {
         process.setName(request.getName());
         process.setModuleType(request.getModuleType());
         process.setOperator(request.getOperator());
+        if (request.getMachineCode() != null) {
+            process.setMachineCode(request.getMachineCode());
+        }
+        if (request.getPlannedHours() != null) {
+            process.setPlannedHours(request.getPlannedHours());
+        }
+        if (request.getPlannedStart() != null) {
+            process.setPlannedStart(request.getPlannedStart());
+        }
+        if (request.getPlannedEnd() != null) {
+            process.setPlannedEnd(request.getPlannedEnd());
+        }
+        if (request.getExceptionNote() != null) {
+            process.setExceptionNote(request.getExceptionNote());
+        }
 
         if (request.getStatus() != null && request.getStatus() != process.getStatus()) {
             ProcessStatus newStatus = request.getStatus();
             process.setStatus(newStatus);
             if (newStatus == ProcessStatus.PENDING) {
                 process.setStartTime(null);
+                process.setPausedAt(null);
                 process.setEndTime(null);
+                process.setAccumulatedMinutes(0L);
+                process.setActualHours(0.0);
             } else if (newStatus == ProcessStatus.PROCESSING) {
                 if (process.getStartTime() == null) {
                     process.setStartTime(LocalDateTime.now());
                 }
+                process.setPausedAt(null);
                 process.setEndTime(null);
+            } else if (newStatus == ProcessStatus.PAUSED) {
+                process.setPausedAt(LocalDateTime.now());
             } else if (newStatus == ProcessStatus.COMPLETED) {
                 LocalDateTime now = LocalDateTime.now();
                 if (process.getStartTime() == null) {
                     process.setStartTime(now);
                 }
+                process.setPausedAt(null);
                 process.setEndTime(now);
             }
         }
@@ -119,6 +158,48 @@ public class ProcessService {
 
         process.setStatus(ProcessStatus.PROCESSING);
         process.setStartTime(LocalDateTime.now());
+        process.setPausedAt(null);
+        process.setExceptionNote(null);
+        Process saved = processRepository.save(process);
+        recalculateMoldProgress(process.getMold().getId());
+        return saved;
+    }
+
+    @Transactional
+    public Process pauseProcess(Long id, String reason) {
+        Process process = processRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("工序不存在，id: " + id));
+
+        if (process.getStatus() != ProcessStatus.PROCESSING) {
+            throw new BusinessException("仅进行中的工序可暂停");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        long accrued = accumulateElapsedMinutes(process, now);
+        process.setAccumulatedMinutes(accrued);
+        process.setActualHours(roundTwoDecimals(accrued / 60.0));
+        process.setPausedAt(now);
+        process.setExceptionNote(reason != null && !reason.isBlank() ? reason.trim() : "暂停待料/异常");
+        process.setStatus(ProcessStatus.PAUSED);
+
+        Process saved = processRepository.save(process);
+        recalculateMoldProgress(process.getMold().getId());
+        return saved;
+    }
+
+    @Transactional
+    public Process resumeProcess(Long id) {
+        Process process = processRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("工序不存在，id: " + id));
+
+        if (process.getStatus() != ProcessStatus.PAUSED) {
+            throw new BusinessException("仅暂停中的工序可恢复");
+        }
+
+        process.setStatus(ProcessStatus.PROCESSING);
+        process.setStartTime(LocalDateTime.now());
+        process.setPausedAt(null);
+
         Process saved = processRepository.save(process);
         recalculateMoldProgress(process.getMold().getId());
         return saved;
@@ -136,11 +217,33 @@ public class ProcessService {
             throw new BusinessException("工序未开始");
         }
 
+        LocalDateTime now = LocalDateTime.now();
+        long accrued = process.getAccumulatedMinutes() != null ? process.getAccumulatedMinutes() : 0L;
+        if (process.getStatus() == ProcessStatus.PROCESSING) {
+            accrued = accumulateElapsedMinutes(process, now);
+        }
+        process.setAccumulatedMinutes(accrued);
+        process.setActualHours(roundTwoDecimals(accrued / 60.0));
         process.setStatus(ProcessStatus.COMPLETED);
-        process.setEndTime(LocalDateTime.now());
+        process.setPausedAt(null);
+        process.setEndTime(now);
+
         Process saved = processRepository.save(process);
         recalculateMoldProgress(process.getMold().getId());
         return saved;
+    }
+
+    private long accumulateElapsedMinutes(Process process, LocalDateTime now) {
+        long base = process.getAccumulatedMinutes() != null ? process.getAccumulatedMinutes() : 0L;
+        if (process.getStartTime() == null) {
+            return base;
+        }
+        long diff = Math.max(0L, Duration.between(process.getStartTime(), now).toMinutes());
+        return base + diff;
+    }
+
+    private double roundTwoDecimals(double val) {
+        return Math.round(val * 100.0) / 100.0;
     }
 
     private void recalculateMoldProgress(Long moldId) {
@@ -152,8 +255,8 @@ public class ProcessService {
         long completedCount = processes.stream()
                 .filter(p -> p.getStatus() == ProcessStatus.COMPLETED)
                 .count();
-        long processingCount = processes.stream()
-                .filter(p -> p.getStatus() == ProcessStatus.PROCESSING)
+        long activeCount = processes.stream()
+                .filter(p -> p.getStatus() == ProcessStatus.PROCESSING || p.getStatus() == ProcessStatus.PAUSED)
                 .count();
 
         int progress = total == 0 ? 0 : (int) Math.round(completedCount * 100.0 / total);
@@ -167,7 +270,7 @@ public class ProcessService {
             if (mold.getCompletionTime() == null) {
                 mold.setCompletionTime(LocalDateTime.now());
             }
-        } else if (completedCount > 0 || processingCount > 0) {
+        } else if (completedCount > 0 || activeCount > 0) {
             mold.setStatus(MoldStatus.PROCESSING);
             if (mold.getStartProductionTime() == null) {
                 mold.setStartProductionTime(LocalDateTime.now());

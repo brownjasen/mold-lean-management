@@ -3,6 +3,7 @@ package com.mold.entity;
 import jakarta.persistence.*;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -26,6 +27,9 @@ public class Material {
     @Column(length = 20)
     private String unit;
 
+    @Column(name = "unit_price", precision = 12, scale = 2)
+    private BigDecimal unitPrice = BigDecimal.ZERO;
+
     @Column(name = "current_stock", nullable = false)
     private Integer currentStock = 0;
 
@@ -45,6 +49,9 @@ public class Material {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
+        if (unitPrice == null) {
+            unitPrice = BigDecimal.ZERO;
+        }
     }
 
     @PreUpdate

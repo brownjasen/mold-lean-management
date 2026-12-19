@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 @Data
 public class ProcessRequest {
 
@@ -21,4 +23,14 @@ public class ProcessRequest {
     private String operator;
 
     private ProcessStatus status;
+
+    private String machineCode;
+
+    private Double plannedHours;
+
+    private LocalDateTime plannedStart;
+
+    private LocalDateTime plannedEnd;
+
+    private String exceptionNote;
 }

@@ -12,4 +12,6 @@ public class MaterialTransactionRequest {
     private Integer quantity;
 
     private String remark;
+
+    private Long moldId;
 }

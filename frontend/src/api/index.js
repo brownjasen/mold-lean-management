@@ -5,16 +5,15 @@ import {
   processMock,
   blueprintMock,
   materialMock,
+  trialMock,
   resetMockData
 } from '../mock'
 
 export const TOKEN_KEY = 'mold_lean_token'
 export const USER_KEY = 'mold_lean_user'
 
-// 通过环境变量控制是否启用模拟数据（默认连接真实后端）
 export const isMockMode = import.meta.env.VITE_USE_MOCK === 'true'
 
-// 创建 axios 实例 - 支持环境变量
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
 
 const request = axios.create({
@@ -22,7 +21,6 @@ const request = axios.create({
   timeout: 10000
 })
 
-// 请求拦截器：自动携带 Bearer Token
 request.interceptors.request.use(
   config => {
     const token = localStorage.getItem(TOKEN_KEY)
@@ -35,7 +33,6 @@ request.interceptors.request.use(
   error => Promise.reject(error)
 )
 
-// 响应拦截器
 request.interceptors.response.use(
   response => {
     const res = response.data
@@ -120,6 +117,10 @@ export const moldApi = {
 
 // ==================== 工序 API ====================
 export const processApi = {
+  async getSchedule() {
+    if (isMockMode) return processMock.getSchedule()
+    return request.get('/processes/schedule')
+  },
   async getByMoldId(moldId) {
     if (isMockMode) return processMock.getByMoldId(moldId)
     return request.get(`/processes/mold/${moldId}`)
@@ -147,6 +148,14 @@ export const processApi = {
   async start(id) {
     if (isMockMode) return processMock.start(id)
     return request.post(`/processes/${id}/start`)
+  },
+  async pause(id, reason) {
+    if (isMockMode) return processMock.pause(id, reason)
+    return request.post(`/processes/${id}/pause`, { reason })
+  },
+  async resume(id) {
+    if (isMockMode) return processMock.resume(id)
+    return request.post(`/processes/${id}/resume`)
   },
   async complete(id) {
     if (isMockMode) return processMock.complete(id)
@@ -223,6 +232,34 @@ export const materialApi = {
   async getRecentTransactions() {
     if (isMockMode) return materialMock.getRecentTransactions()
     return request.get('/materials/transactions')
+  },
+  async getMoldCost(moldId) {
+    if (isMockMode) return materialMock.getMoldCost(moldId)
+    return request.get(`/materials/mold/${moldId}/cost`)
+  }
+}
+
+// ==================== 试模与修模闭环 API ====================
+export const trialApi = {
+  async getByMoldId(moldId) {
+    if (isMockMode) return trialMock.getByMoldId(moldId)
+    return request.get(`/trials/mold/${moldId}`)
+  },
+  async create(data) {
+    if (isMockMode) return trialMock.create(data)
+    return request.post('/trials', data)
+  },
+  async update(id, data) {
+    if (isMockMode) return trialMock.update(id, data)
+    return request.put(`/trials/${id}`, data)
+  },
+  async updateStatus(id, issueStatus) {
+    if (isMockMode) return trialMock.updateStatus(id, issueStatus)
+    return request.patch(`/trials/${id}/status`, { issueStatus })
+  },
+  async delete(id) {
+    if (isMockMode) return trialMock.delete(id)
+    return request.delete(`/trials/${id}`)
   }
 }
 

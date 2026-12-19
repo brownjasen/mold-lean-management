@@ -64,6 +64,27 @@ public class MoldService {
             }
             mold.setMoldCode(moldDetails.getMoldCode());
         }
+        if (moldDetails.getCustomerName() != null) {
+            mold.setCustomerName(moldDetails.getCustomerName());
+        }
+        if (moldDetails.getProductName() != null) {
+            mold.setProductName(moldDetails.getProductName());
+        }
+        if (moldDetails.getMoldType() != null) {
+            mold.setMoldType(moldDetails.getMoldType());
+        }
+        if (moldDetails.getCavityCount() != null) {
+            mold.setCavityCount(moldDetails.getCavityCount());
+        }
+        if (moldDetails.getManager() != null) {
+            mold.setManager(moldDetails.getManager());
+        }
+        if (moldDetails.getDueDate() != null) {
+            mold.setDueDate(moldDetails.getDueDate());
+        }
+        if (moldDetails.getBudgetCost() != null) {
+            mold.setBudgetCost(moldDetails.getBudgetCost());
+        }
         if (moldDetails.getPriority() != null) {
             mold.setPriority(moldDetails.getPriority());
         }

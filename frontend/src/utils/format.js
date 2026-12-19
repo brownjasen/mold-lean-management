@@ -9,6 +9,21 @@ export const MODULE_TYPES = [
   { type: 'REPAIR', name: '返修' }
 ]
 
+export const MOLD_TYPES = ['注塑模', '压铸模', '冲压模', '吹塑模']
+
+export const MACHINE_OPTIONS = [
+  'CNC-01',
+  'CNC-02',
+  'EDM-01',
+  'EDM-02',
+  'WEDM-01',
+  'GRIND-01',
+  'ASSY-01',
+  'INJ-01'
+]
+
+export const EXCEPTION_REASONS = ['缺料等待', '设备故障', '刀具异常', '图纸待确认', '品质复检']
+
 const MODULE_ALIAS = {
   frame: 'FRAME',
   FRAME: 'FRAME',
@@ -40,6 +55,8 @@ const PROCESS_STATUS_ALIAS = {
   processing: 'PROCESSING',
   inProgress: 'PROCESSING',
   PROCESSING: 'PROCESSING',
+  paused: 'PAUSED',
+  PAUSED: 'PAUSED',
   completed: 'COMPLETED',
   COMPLETED: 'COMPLETED'
 }
@@ -76,6 +93,8 @@ export function getProcessStatusMeta(status) {
   switch (normalizeProcessStatus(status)) {
     case 'PROCESSING':
       return { text: '进行中', type: 'warning' }
+    case 'PAUSED':
+      return { text: '已暂停', type: 'danger' }
     case 'COMPLETED':
       return { text: '已完成', type: 'success' }
     default:
@@ -91,10 +110,74 @@ export function getPriorityMeta(priority) {
   return { label: `P${p} 低`, type: 'info' }
 }
 
+export function getTrialResultMeta(result) {
+  switch (result) {
+    case 'PASS':
+      return { text: '试模合格', type: 'success' }
+    case 'CONDITIONAL':
+      return { text: '条件放行', type: 'warning' }
+    default:
+      return { text: '不合格/需修模', type: 'danger' }
+  }
+}
+
+export function getIssueStatusMeta(status) {
+  switch (status) {
+    case 'IN_REPAIR':
+      return { text: '修模中', type: 'warning' }
+    case 'VERIFIED':
+      return { text: '待验收', type: 'primary' }
+    case 'CLOSED':
+      return { text: '已闭环', type: 'success' }
+    default:
+      return { text: '待整改', type: 'danger' }
+  }
+}
+
+export function getDeliveryRisk(mold) {
+  if (!mold?.dueDate) {
+    return { level: 'NONE', label: '未设交期', type: 'info', isAlert: false }
+  }
+  const due = dayjs(mold.dueDate)
+  const status = normalizeMoldStatus(mold.status)
+  if (status === 'COMPLETED') {
+    const done = mold.completionTime ? dayjs(mold.completionTime) : dayjs()
+    if (done.isAfter(due)) {
+      const days = Math.max(1, done.diff(due, 'day'))
+      return { level: 'DELAYED_DONE', label: `延期 ${days} 天交付`, type: 'info', isAlert: false }
+    }
+    return { level: 'DONE', label: '按期完工', type: 'success', isAlert: false }
+  }
+
+  const now = dayjs()
+  const hoursLeft = due.diff(now, 'hour')
+  if (hoursLeft < 0) {
+    const days = Math.max(1, Math.ceil(Math.abs(hoursLeft) / 24))
+    return { level: 'OVERDUE', label: `已逾期 ${days} 天`, type: 'danger', isAlert: true }
+  }
+  if (hoursLeft <= 72) {
+    const days = Math.max(1, Math.ceil(hoursLeft / 24))
+    return { level: 'AT_RISK', label: `临期 (剩 ${days} 天)`, type: 'warning', isAlert: true }
+  }
+  const days = Math.ceil(hoursLeft / 24)
+  return { level: 'NORMAL', label: `剩 ${days} 天`, type: 'success', isAlert: false }
+}
+
+export function formatCurrency(val) {
+  const num = Number(val) || 0
+  return `¥${num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
 export function formatTime(val, fallback = '-') {
   if (!val) return fallback
   const d = dayjs(val)
   return d.isValid() ? d.format('YYYY-MM-DD HH:mm') : fallback
+}
+
+export function formatDate(val, fallback = '-') {
+  if (!val) return fallback
+  const d = dayjs(val)
+  return d.isValid() ? d.format('YYYY-MM-DD') : fallback
 }
 
 export function formatDuration(start, end) {

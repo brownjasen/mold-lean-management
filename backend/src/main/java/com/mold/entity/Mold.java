@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,27 @@ public class Mold {
 
     @Column(nullable = false, unique = true, length = 50)
     private String moldCode;
+
+    @Column(name = "customer_name", length = 100)
+    private String customerName;
+
+    @Column(name = "product_name", length = 120)
+    private String productName;
+
+    @Column(name = "mold_type", length = 30)
+    private String moldType;
+
+    @Column(name = "cavity_count", length = 20)
+    private String cavityCount;
+
+    @Column(length = 50)
+    private String manager;
+
+    @Column(name = "due_date")
+    private LocalDateTime dueDate;
+
+    @Column(name = "budget_cost", precision = 12, scale = 2)
+    private BigDecimal budgetCost;
 
     @Column(nullable = false)
     private Integer priority = 1;

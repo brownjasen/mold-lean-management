@@ -1,6 +1,7 @@
 package com.mold.controller;
 
 import com.mold.dto.ApiResponse;
+import com.mold.dto.ProcessPauseRequest;
 import com.mold.dto.ProcessRequest;
 import com.mold.entity.Process;
 import com.mold.entity.Process.ModuleType;
@@ -17,6 +18,11 @@ import java.util.List;
 public class ProcessController {
 
     private final ProcessService processService;
+
+    @GetMapping("/schedule")
+    public ApiResponse<List<Process>> getSchedule() {
+        return ApiResponse.success(processService.getAllScheduleProcesses());
+    }
 
     @GetMapping("/mold/{moldId}")
     public ApiResponse<List<Process>> getProcessesByMoldId(@PathVariable Long moldId) {
@@ -54,6 +60,19 @@ public class ProcessController {
     @PostMapping("/{id}/start")
     public ApiResponse<Process> startProcess(@PathVariable Long id) {
         return ApiResponse.success("工序开始成功", processService.startProcess(id));
+    }
+
+    @PostMapping("/{id}/pause")
+    public ApiResponse<Process> pauseProcess(
+            @PathVariable Long id,
+            @RequestBody(required = false) ProcessPauseRequest request) {
+        String reason = request != null ? request.getReason() : null;
+        return ApiResponse.success("工序已暂停", processService.pauseProcess(id, reason));
+    }
+
+    @PostMapping("/{id}/resume")
+    public ApiResponse<Process> resumeProcess(@PathVariable Long id) {
+        return ApiResponse.success("工序已恢复", processService.resumeProcess(id));
     }
 
     @PostMapping("/{id}/complete")

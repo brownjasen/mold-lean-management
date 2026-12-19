@@ -22,6 +22,18 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/schedule',
+    name: 'scheduleGantt',
+    component: () => import('../views/ScheduleGantt.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/scan/:moldId?',
+    name: 'shopFloorReport',
+    component: () => import('../views/ShopFloorReport.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/material',
     name: 'materialManagement',
     component: () => import('../views/MaterialManagement.vue'),

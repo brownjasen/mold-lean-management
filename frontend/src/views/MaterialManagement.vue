@@ -1,10 +1,9 @@
 <template>
   <div class="ml-page material-page">
-    <!-- 顶部标题与操作 -->
     <div class="page-head">
       <div>
-        <h1 class="page-title">物料库存管理</h1>
-        <p class="page-desc">实时监控安全库存预警，记录每笔入库与领料出库明细</p>
+        <h1 class="page-title">物料库存与领料核算</h1>
+        <p class="page-desc">实时监控安全库存预警，出库自动关联模具并核算单模物料成本</p>
       </div>
       <div class="head-actions">
         <el-button :icon="Tickets" @click="openAllTransactions">出入库流水</el-button>
@@ -13,7 +12,6 @@
       </div>
     </div>
 
-    <!-- KPI 卡片 -->
     <div class="ml-kpi-grid kpi-3">
       <div class="ml-kpi-card">
         <div>
@@ -30,7 +28,7 @@
         <div>
           <div class="ml-kpi-label">库存预警</div>
           <div class="ml-kpi-value" style="color: var(--ml-danger)">{{ stats.lowStockCount }}</div>
-          <div class="ml-kpi-sub">低于安全库存需补货</div>
+          <div class="ml-kpi-sub">低于安全库存需采购补库</div>
         </div>
         <div class="ml-kpi-icon red">
           <el-icon :size="22"><Warning /></el-icon>
@@ -49,7 +47,6 @@
       </div>
     </div>
 
-    <!-- 物料列表 -->
     <div class="ml-card table-section">
       <div class="ml-toolbar">
         <div class="ml-toolbar-left">
@@ -79,28 +76,31 @@
         stripe
         style="width: 100%"
         empty-text="暂无匹配的物料数据">
-        <el-table-column label="物料编号" prop="code" min-width="110" />
-        <el-table-column label="物料名称" prop="name" min-width="130">
+        <el-table-column label="物料编号" prop="code" min-width="105" />
+        <el-table-column label="物料名称" min-width="135">
           <template #default="{ row }">
             <span class="mat-name">{{ row.name }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="规格型号" prop="specification" min-width="170" />
-        <el-table-column label="单位" prop="unit" min-width="75" align="center" />
-
-        <el-table-column label="当前库存" min-width="110" align="center">
+        <el-table-column label="规格型号" prop="specification" min-width="165" />
+        <el-table-column label="单价" min-width="100" align="right">
           <template #default="{ row }">
-            <span
-              class="stock-num"
-              :class="{ 'is-low': row.currentStock < row.safetyStock }">
+            <span>{{ formatCurrency(row.unitPrice) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="单位" prop="unit" min-width="65" align="center" />
+
+        <el-table-column label="当前库存" min-width="100" align="center">
+          <template #default="{ row }">
+            <span class="stock-num" :class="{ 'is-low': row.currentStock < row.safetyStock }">
               {{ row.currentStock }}
             </span>
           </template>
         </el-table-column>
 
-        <el-table-column label="安全库存" prop="safetyStock" min-width="100" align="center" />
+        <el-table-column label="安全库存" prop="safetyStock" min-width="95" align="center" />
 
-        <el-table-column label="状态" min-width="105" align="center">
+        <el-table-column label="状态" min-width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="getStockStatusMeta(row).type" size="small" effect="light">
               {{ getStockStatusMeta(row).text }}
@@ -108,14 +108,14 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" min-width="280" fixed="right">
+        <el-table-column label="操作" min-width="275" fixed="right">
           <template #default="{ row }">
             <div class="row-actions">
               <el-button size="small" type="success" plain @click="openStockDialog(row, 'in')">
                 入库
               </el-button>
               <el-button size="small" type="warning" plain @click="openStockDialog(row, 'out')">
-                出库
+                领料出库
               </el-button>
               <el-button size="small" link type="primary" @click="openMaterialTransactions(row)">
                 流水
@@ -134,31 +134,49 @@
 
     <!-- 入库/出库对话框 -->
     <el-dialog
-      :title="txType === 'in' ? '物料入库登记' : '物料出库登记'"
+      :title="txType === 'in' ? '物料入库登记' : '车间领料出库'"
       v-model="txDialogVisible"
-      width="460px"
+      width="480px"
       destroy-on-close>
-      <el-form :model="txForm" label-width="92px">
+      <el-form :model="txForm" label-width="96px">
         <el-form-item label="物料名称">
           <strong>{{ currentMaterial?.name }}（{{ currentMaterial?.code }}）</strong>
         </el-form-item>
         <el-form-item label="当前库存">
           <span class="current-stock-hint">
             {{ currentMaterial?.currentStock }} {{ currentMaterial?.unit }}
+            （单价 {{ formatCurrency(currentMaterial?.unitPrice) }}）
           </span>
         </el-form-item>
-        <el-form-item :label="txType === 'in' ? '入库数量' : '出库数量'" required>
+        <el-form-item v-if="txType === 'out'" label="领用模具">
+          <el-select
+            v-model="txForm.moldId"
+            clearable
+            filterable
+            placeholder="关联具体模具以核算成本（选填）"
+            style="width: 100%">
+            <el-option
+              v-for="m in molds"
+              :key="m.id"
+              :label="`${m.moldCode} · ${m.productName || m.customerName || ''}`"
+              :value="m.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="txType === 'in' ? '入库数量' : '领用数量'" required>
           <el-input-number
             v-model="txForm.quantity"
             :min="1"
             :max="txType === 'out' ? Math.max(1, currentMaterial?.currentStock || 1) : 100000" />
         </el-form-item>
+        <el-form-item label="预计金额">
+          <strong>{{ formatCurrency((currentMaterial?.unitPrice || 0) * (txForm.quantity || 0)) }}</strong>
+        </el-form-item>
         <el-form-item label="备注说明">
           <el-input
             v-model="txForm.remark"
             type="textarea"
-            :rows="3"
-            placeholder="例如：采购补货、MD-2026-001 领料" />
+            :rows="2"
+            placeholder="例如：模架标准件领料、月度补库" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -185,15 +203,30 @@
         <el-form-item label="规格型号">
           <el-input v-model="matForm.specification" placeholder="例如：200×300×50mm" />
         </el-form-item>
-        <el-form-item label="计量单位" prop="unit">
-          <el-input v-model="matForm.unit" placeholder="块 / 个 / 根 / 桶" />
-        </el-form-item>
-        <el-form-item v-if="!editingMaterialId" label="初始库存">
-          <el-input-number v-model="matForm.currentStock" :min="0" :max="100000" />
-        </el-form-item>
-        <el-form-item label="安全库存" prop="safetyStock">
-          <el-input-number v-model="matForm.safetyStock" :min="0" :max="100000" />
-        </el-form-item>
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item label="计量单位" prop="unit">
+              <el-input v-model="matForm.unit" placeholder="块 / 个 / 根" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="参考单价(¥)">
+              <el-input-number v-model="matForm.unitPrice" :min="0" :precision="2" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="12">
+          <el-col :span="12" v-if="!editingMaterialId">
+            <el-form-item label="初始库存">
+              <el-input-number v-model="matForm.currentStock" :min="0" :max="100000" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="editingMaterialId ? 24 : 12">
+            <el-form-item label="安全库存" prop="safetyStock">
+              <el-input-number v-model="matForm.safetyStock" :min="0" :max="100000" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
       </el-form>
       <template #footer>
         <el-button @click="matDialogVisible = false">取消</el-button>
@@ -202,10 +235,7 @@
     </el-dialog>
 
     <!-- 出入库流水抽屉 -->
-    <el-drawer
-      v-model="drawerVisible"
-      :title="drawerTitle"
-      size="620px">
+    <el-drawer v-model="drawerVisible" :title="drawerTitle" size="720px">
       <el-table
         v-loading="drawerLoading"
         :data="transactions"
@@ -213,31 +243,35 @@
         stripe
         size="small"
         empty-text="暂无出入库流水记录">
-        <el-table-column label="时间" min-width="135">
+        <el-table-column label="时间" min-width="130">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="物料" min-width="130">
+        <el-table-column label="物料" min-width="125">
           <template #default="{ row }">
             <div>{{ row.materialName }}</div>
             <div class="tx-code">{{ row.materialCode }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="类型" width="75" align="center">
+        <el-table-column label="关联模具" min-width="115">
+          <template #default="{ row }">
+            <el-tag v-if="row.moldCode" size="small" effect="plain">{{ row.moldCode }}</el-tag>
+            <span v-else class="tx-code">-</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="类型" width="68" align="center">
           <template #default="{ row }">
             <el-tag :type="row.type === 'IN' ? 'success' : 'warning'" size="small">
               {{ row.type === 'IN' ? '入库' : '出库' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="数量" width="75" align="center">
+        <el-table-column label="数量 / 金额" min-width="105" align="right">
           <template #default="{ row }">
             <strong :style="{ color: row.type === 'IN' ? '#16a34a' : '#d97706' }">
               {{ row.type === 'IN' ? '+' : '-' }}{{ row.quantity }}
             </strong>
+            <div class="tx-code">{{ formatCurrency(row.totalCost) }}</div>
           </template>
-        </el-table-column>
-        <el-table-column label="库存变化" width="105" align="center">
-          <template #default="{ row }">{{ row.beforeStock }} → {{ row.afterStock }}</template>
         </el-table-column>
         <el-table-column label="备注" prop="remark" min-width="120" show-overflow-tooltip />
       </el-table>
@@ -258,11 +292,12 @@ import {
   Warning
 } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
-import { materialApi } from '../api'
-import { exportToCsv, formatTime } from '../utils/format'
+import { materialApi, moldApi } from '../api'
+import { exportToCsv, formatCurrency, formatTime } from '../utils/format'
 
 const loading = ref(false)
 const materials = ref([])
+const molds = ref([])
 const stats = ref({
   totalMaterials: 0,
   lowStockCount: 0,
@@ -272,14 +307,12 @@ const stats = ref({
 const searchKeyword = ref('')
 const stockFilter = ref('ALL')
 
-// Stock in/out dialog
 const txDialogVisible = ref(false)
 const txType = ref('in')
 const txSubmitting = ref(false)
 const currentMaterial = ref(null)
-const txForm = ref({ quantity: 1, remark: '' })
+const txForm = ref({ quantity: 1, remark: '', moldId: null })
 
-// Create/Edit material dialog
 const matDialogVisible = ref(false)
 const editingMaterialId = ref(null)
 const matSubmitting = ref(false)
@@ -289,6 +322,7 @@ const matForm = ref({
   name: '',
   specification: '',
   unit: '个',
+  unitPrice: 0,
   currentStock: 0,
   safetyStock: 10
 })
@@ -298,7 +332,6 @@ const matRules = {
   unit: [{ required: true, message: '请输入计量单位', trigger: 'blur' }]
 }
 
-// Transaction drawer
 const drawerVisible = ref(false)
 const drawerLoading = ref(false)
 const drawerTitle = ref('出入库流水')
@@ -328,11 +361,13 @@ const fetchData = async () => {
   loading.value = true
   try {
     const kw = searchKeyword.value.trim()
-    const [listRes, statsRes] = await Promise.all([
+    const [listRes, statsRes, moldRes] = await Promise.all([
       kw ? materialApi.search(kw) : materialApi.getList(),
-      materialApi.getStatistics()
+      materialApi.getStatistics(),
+      moldApi.getList()
     ])
     materials.value = listRes || []
+    molds.value = moldRes || []
     stats.value = {
       totalMaterials: statsRes?.totalMaterials || 0,
       lowStockCount: statsRes?.lowStockCount || 0,
@@ -356,7 +391,7 @@ onMounted(fetchData)
 const openStockDialog = (material, type) => {
   currentMaterial.value = material
   txType.value = type
-  txForm.value = { quantity: 1, remark: '' }
+  txForm.value = { quantity: 1, remark: '', moldId: null }
   txDialogVisible.value = true
 }
 
@@ -365,7 +400,8 @@ const submitTransaction = async () => {
   try {
     const data = {
       quantity: txForm.value.quantity,
-      remark: txForm.value.remark
+      remark: txForm.value.remark,
+      moldId: txType.value === 'out' ? txForm.value.moldId : undefined
     }
     if (txType.value === 'in') {
       await materialApi.inStock(currentMaterial.value.id, data)
@@ -390,6 +426,7 @@ const openCreateMaterial = () => {
     name: '',
     specification: '',
     unit: '个',
+    unitPrice: 100,
     currentStock: 0,
     safetyStock: 10
   }
@@ -403,6 +440,7 @@ const openEditMaterial = (row) => {
     name: row.name,
     specification: row.specification || '',
     unit: row.unit || '个',
+    unitPrice: row.unitPrice ?? 0,
     currentStock: row.currentStock,
     safetyStock: row.safetyStock
   }
@@ -485,11 +523,12 @@ const handleExport = () => {
   }
   exportToCsv(
     `物料库存清单_${dayjs().format('YYYYMMDD_HHmm')}.csv`,
-    ['物料编号', '物料名称', '规格型号', '单位', '当前库存', '安全库存', '库存状态'],
+    ['物料编号', '物料名称', '规格型号', '单价(元)', '单位', '当前库存', '安全库存', '库存状态'],
     filteredMaterials.value.map(m => [
       m.code,
       m.name,
       m.specification || '',
+      m.unitPrice ?? 0,
       m.unit || '',
       m.currentStock,
       m.safetyStock,
@@ -576,7 +615,7 @@ const handleExport = () => {
 }
 
 .current-stock-hint {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ml-accent);
 }

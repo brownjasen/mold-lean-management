@@ -26,6 +26,11 @@ public class Process {
         return mold != null ? mold.getId() : null;
     }
 
+    @JsonProperty("moldCode")
+    public String getMoldCode() {
+        return mold != null ? mold.getMoldCode() : null;
+    }
+
     @Column(nullable = false, length = 50)
     private String name;
 
@@ -36,6 +41,21 @@ public class Process {
     @Column(length = 50)
     private String operator;
 
+    @Column(name = "machine_code", length = 50)
+    private String machineCode;
+
+    @Column(name = "planned_hours")
+    private Double plannedHours;
+
+    @Column(name = "actual_hours")
+    private Double actualHours;
+
+    @Column(name = "planned_start")
+    private LocalDateTime plannedStart;
+
+    @Column(name = "planned_end")
+    private LocalDateTime plannedEnd;
+
     @Column(nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private ProcessStatus status = ProcessStatus.PENDING;
@@ -43,8 +63,17 @@ public class Process {
     @Column(name = "start_time")
     private LocalDateTime startTime;
 
+    @Column(name = "paused_at")
+    private LocalDateTime pausedAt;
+
     @Column(name = "end_time")
     private LocalDateTime endTime;
+
+    @Column(name = "accumulated_minutes")
+    private Long accumulatedMinutes = 0L;
+
+    @Column(name = "exception_note", length = 500)
+    private String exceptionNote;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -56,6 +85,9 @@ public class Process {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
+        if (accumulatedMinutes == null) {
+            accumulatedMinutes = 0L;
+        }
     }
 
     @PreUpdate
@@ -75,6 +107,7 @@ public class Process {
     public enum ProcessStatus {
         PENDING,
         PROCESSING,
+        PAUSED,
         COMPLETED
     }
 }

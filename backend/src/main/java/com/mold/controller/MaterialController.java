@@ -3,6 +3,7 @@ package com.mold.controller;
 import com.mold.dto.ApiResponse;
 import com.mold.dto.MaterialStatistics;
 import com.mold.dto.MaterialTransactionRequest;
+import com.mold.dto.MoldMaterialCostSummary;
 import com.mold.entity.Material;
 import com.mold.entity.MaterialTransaction;
 import com.mold.service.MaterialService;
@@ -54,6 +55,11 @@ public class MaterialController {
         return ApiResponse.success(materialService.getTransactionsByMaterialId(id));
     }
 
+    @GetMapping("/mold/{moldId}/cost")
+    public ApiResponse<MoldMaterialCostSummary> getMoldMaterialCost(@PathVariable Long moldId) {
+        return ApiResponse.success(materialService.getMoldMaterialCost(moldId));
+    }
+
     @PostMapping
     public ApiResponse<Material> createMaterial(@Valid @RequestBody Material material) {
         return ApiResponse.success("物料创建成功", materialService.createMaterial(material));
@@ -77,6 +83,9 @@ public class MaterialController {
 
     @PostMapping("/{id}/out")
     public ApiResponse<Material> outStock(@PathVariable Long id, @Valid @RequestBody MaterialTransactionRequest request) {
-        return ApiResponse.success("出库成功", materialService.outStock(id, request.getQuantity(), request.getRemark()));
+        return ApiResponse.success(
+                "出库成功",
+                materialService.outStock(id, request.getQuantity(), request.getRemark(), request.getMoldId())
+        );
     }
 }

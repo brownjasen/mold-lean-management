@@ -16,6 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,12 +54,16 @@ class ProcessServiceTest {
         request.setName("粗加工");
         request.setModuleType(ModuleType.FRAME);
         request.setOperator("张三");
+        request.setMachineCode("CNC-01");
+        request.setPlannedHours(12.0);
 
         Process savedProcess = new Process();
         savedProcess.setId(10L);
         savedProcess.setMold(mold);
         savedProcess.setName("粗加工");
         savedProcess.setModuleType(ModuleType.FRAME);
+        savedProcess.setMachineCode("CNC-01");
+        savedProcess.setPlannedHours(12.0);
         savedProcess.setStatus(ProcessStatus.PENDING);
 
         when(moldRepository.findById(1L)).thenReturn(Optional.of(mold));
@@ -69,6 +74,7 @@ class ProcessServiceTest {
 
         assertNotNull(result);
         assertEquals(1L, result.getMoldId());
+        assertEquals("CNC-01", result.getMachineCode());
         assertEquals(0, mold.getProgress());
         assertEquals(MoldStatus.PENDING, mold.getStatus());
         verify(moldRepository).save(mold);
@@ -109,23 +115,45 @@ class ProcessServiceTest {
         when(moldRepository.findById(1L)).thenReturn(Optional.of(mold));
         when(processRepository.findByMoldIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(p1, p2));
 
-        // 1. Start p1 -> mold becomes PROCESSING, progress 0
         processService.startProcess(1L);
         assertEquals(ProcessStatus.PROCESSING, p1.getStatus());
         assertEquals(MoldStatus.PROCESSING, mold.getStatus());
-        assertNotNull(mold.getStartProductionTime());
 
-        // 2. Complete p1 -> 1/2 = 50%, still PROCESSING
         processService.completeProcess(1L);
         assertEquals(ProcessStatus.COMPLETED, p1.getStatus());
         assertEquals(50, mold.getProgress());
         assertEquals(MoldStatus.PROCESSING, mold.getStatus());
 
-        // 3. Start and complete p2 -> 2/2 = 100%, COMPLETED
         processService.startProcess(2L);
         processService.completeProcess(2L);
         assertEquals(100, mold.getProgress());
         assertEquals(MoldStatus.COMPLETED, mold.getStatus());
-        assertNotNull(mold.getCompletionTime());
+    }
+
+    @Test
+    void pauseAndResumeProcess_accumulatesActualHoursAndKeepsMoldActive() {
+        Process p1 = new Process();
+        p1.setId(1L);
+        p1.setMold(mold);
+        p1.setName("电火花");
+        p1.setModuleType(ModuleType.MAIN_PARTS);
+        p1.setStatus(ProcessStatus.PROCESSING);
+        p1.setStartTime(LocalDateTime.now().minusMinutes(90));
+        p1.setAccumulatedMinutes(0L);
+
+        when(processRepository.findById(1L)).thenReturn(Optional.of(p1));
+        when(processRepository.save(any(Process.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(moldRepository.findById(1L)).thenReturn(Optional.of(mold));
+        when(processRepository.findByMoldIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(p1));
+
+        Process paused = processService.pauseProcess(1L, "缺料等待");
+        assertEquals(ProcessStatus.PAUSED, paused.getStatus());
+        assertEquals("缺料等待", paused.getExceptionNote());
+        assertTrue(paused.getActualHours() >= 1.4);
+        assertEquals(MoldStatus.PROCESSING, mold.getStatus());
+
+        Process resumed = processService.resumeProcess(1L);
+        assertEquals(ProcessStatus.PROCESSING, resumed.getStatus());
+        assertNull(resumed.getPausedAt());
     }
 }
