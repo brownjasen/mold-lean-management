@@ -6,6 +6,11 @@
         <p class="page-desc">直观查看 CNC / EDM / 线切割 / 试模机台的排期时间轴、工时偏差与卡点异常</p>
       </div>
       <div class="head-actions">
+        <SchedulePlanner v-if="authStore.isAdmin" @applied="showPlan" />
+        <el-button :type="issuesOnly ? 'danger' : 'default'" :plain="issuesOnly"
+          :aria-pressed="issuesOnly" @click="issuesOnly = !issuesOnly">
+          {{ issuesOnly ? '查看全部' : '待处理' }} · {{ issueCount }}
+        </el-button>
         <el-select v-model="machineFilter" placeholder="全部机台" style="width: 145px">
           <el-option label="全部机台" value="ALL" />
           <el-option v-for="mc in machineList" :key="mc" :label="mc" :value="mc" />
@@ -18,6 +23,33 @@
           <el-option label="已完成" value="COMPLETED" />
         </el-select>
       </div>
+    </div>
+
+    <div v-if="issuesOnly" class="ml-card table-section">
+      <div class="chart-header">
+        <span class="chart-title">排程异常与待办</span>
+        <span class="chart-sub">点击模具编号调整派工，或前往报工页更新进度</span>
+      </div>
+      <el-table :data="filteredProcesses" size="small" max-height="310" empty-text="当前筛选范围内暂无待办">
+        <el-table-column label="模具编号" width="140">
+          <template #default="{ row }">
+            <button class="code-link" @click="router.push('/mold/' + row.moldId)">{{ row.moldCode }}</button>
+          </template>
+        </el-table-column>
+        <el-table-column label="工序" prop="name" min-width="155" />
+        <el-table-column label="机台" prop="machineCode" width="115" />
+        <el-table-column label="负责人" prop="operator" width="100" />
+        <el-table-column label="待处理事项" min-width="210">
+          <template #default="{ row }">
+            <span class="overrun">{{ scheduleIssue(row, currentTime) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column width="88" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="router.push('/scan/' + row.moldId)">去报工</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
     </div>
 
     <!-- 现代 MES 交互式机台排期甘特看板 -->
@@ -33,13 +65,18 @@
           </div>
         </div>
 
-        <el-radio-group v-model="rangeMode" size="small">
-          <el-radio-button label="all">全部排期</el-radio-button>
-          <el-radio-button label="14d">近 14 天</el-radio-button>
-        </el-radio-group>
+        <div class="range-controls">
+          <el-date-picker v-model="focusDate" type="date" size="small" placeholder="定位日期"
+            style="width: 140px" value-format="YYYY-MM-DD" @change="focusDay" />
+          <el-radio-group v-model="rangeMode" size="small">
+            <el-radio-button label="all">排期总览</el-radio-button>
+            <el-radio-button label="14d">近 14 天</el-radio-button>
+            <el-radio-button v-if="planStart" label="plan">新排期</el-radio-button>
+          </el-radio-group>
+        </div>
       </div>
 
-      <el-empty v-if="ganttRows.length === 0" description="暂无符合条件的排程任务" />
+      <el-empty v-if="ganttRows.length === 0" description="当前时间范围内暂无排期，可在下方明细查看工序" />
 
       <div v-else class="gantt-scroll" ref="ganttScrollRef">
         <div class="gantt-board" :style="{ minWidth: `${AXIS_WIDTH + timelineWidth}px` }">
@@ -211,7 +248,7 @@
         <el-table-column label="负责人" prop="operator" width="90" />
         <el-table-column label="计划时间窗" min-width="230">
           <template #default="{ row }">
-            {{ formatTime(row.plannedStart) }} ~ {{ formatTime(row.plannedEnd) }}
+            {{ formatTime(row.plannedStart) }} ~ {{ formatTime(plannedFinish(row)) }}
           </template>
         </el-table-column>
         <el-table-column label="工时 (实/计)" width="115" align="center">
@@ -239,10 +276,19 @@ import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import dayjs from 'dayjs'
 import ProcessStatusTag from '../components/ProcessStatusTag.vue'
-import { processApi } from '../api'
+import SchedulePlanner from '../components/SchedulePlanner.vue'
+import { useAuthStore } from '../stores/auth'
+import { isMockMode, processApi } from '../api'
+import { plannedFinish, scheduleIssue, workshopNow } from '../utils/schedule'
 import { formatTime, getProcessStatusMeta, normalizeProcessStatus } from '../utils/format'
 
 const router = useRouter()
+const authStore = useAuthStore()
+const currentTime = ref(workshopNow(isMockMode).valueOf())
+const issuesOnly = ref(false)
+const planStart = ref(null)
+const focusDate = ref(null)
+let clockTimer
 
 const AXIS_WIDTH = 156
 const LANE_HEIGHT = 36
@@ -278,7 +324,7 @@ const machineList = computed(() => {
   return Array.from(set).sort()
 })
 
-const filteredProcesses = computed(() => {
+const matchingProcesses = computed(() => {
   return processes.value.filter(p => {
     const mc = p.machineCode || '未分配'
     const matchMc = !machineFilter.value || machineFilter.value === 'ALL' || mc === machineFilter.value
@@ -287,6 +333,10 @@ const filteredProcesses = computed(() => {
     return matchMc && matchSt
   })
 })
+
+const issues = computed(() => matchingProcesses.value.filter(p => scheduleIssue(p, currentTime.value)))
+const issueCount = computed(() => issues.value.length)
+const filteredProcesses = computed(() => issuesOnly.value ? issues.value : matchingProcesses.value)
 
 const machineSummaries = computed(() => {
   const map = new Map()
@@ -311,10 +361,14 @@ const machineSummaries = computed(() => {
 })
 
 const timelineRange = computed(() => {
-  const todayStart = dayjs().startOf('day')
+  const todayStart = dayjs(currentTime.value).startOf('day')
+  if (rangeMode.value === 'plan' || rangeMode.value === 'focus') {
+    const start = dayjs(rangeMode.value === 'plan' ? planStart.value : focusDate.value).startOf('day')
+    return { startMs: start.valueOf(), endMs: start.add(13, 'day').valueOf() }
+  }
   if (rangeMode.value === '14d') {
     const start = todayStart.subtract(7, 'day')
-    const end = todayStart.add(7, 'day')
+    const end = todayStart.add(6, 'day')
     return { startMs: start.valueOf(), endMs: end.valueOf() }
   }
 
@@ -334,14 +388,16 @@ const timelineRange = computed(() => {
     if (s !== null && s < minMs) minMs = s
     if (e !== null && e > maxMs) maxMs = e
   }
-  const start = dayjs(minMs).startOf('day').subtract(1, 'day')
+  // 旧工单可能跨越数年，90 天视窗优先覆盖当前在制排程。
+  const earliest = maxMs - minMs > 87 * DAY_MS ? Math.max(minMs, todayStart.subtract(45, 'day').valueOf()) : minMs
+  const start = dayjs(earliest).startOf('day').subtract(1, 'day')
   const end = dayjs(maxMs).endOf('day').add(1, 'day')
   return { startMs: start.valueOf(), endMs: end.valueOf() }
 })
 
 const timelineDays = computed(() => {
   const days = []
-  const todayStr = dayjs().format('YYYY-MM-DD')
+  const todayStr = dayjs(currentTime.value).format('YYYY-MM-DD')
   let cursor = dayjs(timelineRange.value.startMs).startOf('day')
   const end = dayjs(timelineRange.value.endMs).startOf('day')
   while (cursor.valueOf() <= end.valueOf() && days.length < 90) {
@@ -362,7 +418,7 @@ const timelineDays = computed(() => {
 const timelineWidth = computed(() => timelineDays.value.length * dayWidth.value)
 
 const todayOffsetPx = computed(() => {
-  const nowMs = Date.now()
+  const nowMs = currentTime.value
   const startMs = timelineRange.value.startMs
   const endMs = timelineRange.value.startMs + timelineDays.value.length * DAY_MS
   if (nowMs < startMs || nowMs > endMs) return null
@@ -376,6 +432,7 @@ const ganttRows = computed(() => {
 
   const grouped = new Map()
   for (const p of filteredProcesses.value) {
+    if (!p.plannedStart && !p.startTime) continue
     const mc = p.machineCode || '未分配'
     if (!grouped.has(mc)) grouped.set(mc, [])
     grouped.get(mc).push(p)
@@ -404,7 +461,7 @@ const ganttRows = computed(() => {
           ? dayjs(p.plannedEnd).valueOf()
           : rawStart + (Number(p.plannedHours) || 8) * 3600 * 1000
 
-        if (rawEnd < startMs || rawStart > totalEndMs) continue
+        if (rawEnd <= startMs || rawStart >= totalEndMs) continue
 
         const clampedStart = Math.max(rawStart, startMs)
         const clampedEnd = Math.min(Math.max(rawEnd, rawStart + 4 * 3600 * 1000), totalEndMs)
@@ -439,22 +496,27 @@ const ganttRows = computed(() => {
 
       const laneCount = Math.max(1, laneEndPx.length)
       const rowHeight = ROW_PADDING * 2 + laneCount * LANE_HEIGHT + (laneCount - 1) * LANE_GAP
-      const pausedCount = list.filter(p => normalizeProcessStatus(p.status) === 'PAUSED').length
+      const pausedCount = bars.filter(bar => bar.status === 'PAUSED').length
 
       return {
         machine,
         category: getMachineCategory(machine),
-        taskCount: list.length,
+        taskCount: bars.length,
         pausedCount,
         rowHeight,
         bars
       }
     })
+    .filter(row => row.bars.length)
 })
 
 const scrollToToday = () => {
   nextTick(() => {
     const el = ganttScrollRef.value
+    if (el && ['plan', 'focus'].includes(rangeMode.value)) {
+      el.scrollLeft = 0
+      return
+    }
     if (!el || todayOffsetPx.value === null) return
     const target = Math.max(0, todayOffsetPx.value - el.clientWidth * 0.45)
     el.scrollLeft = target
@@ -525,8 +587,6 @@ const fetchSchedule = async () => {
   loading.value = true
   try {
     processes.value = (await processApi.getSchedule()) || []
-    await nextTick()
-    renderHoursChart()
     scrollToToday()
   } catch (error) {
     ElMessage.error(error.message || '加载排程失败')
@@ -535,21 +595,40 @@ const fetchSchedule = async () => {
   }
 }
 
+function focusDay(value) {
+  rangeMode.value = value ? 'focus' : 'all'
+  scrollToToday()
+}
+
+function showPlan(firstStart) {
+  machineFilter.value = 'ALL'
+  statusFilter.value = 'PENDING'
+  issuesOnly.value = false
+  planStart.value = firstStart
+  rangeMode.value = 'plan'
+  fetchSchedule()
+}
+
 onMounted(() => {
+  clockTimer = window.setInterval(() => {
+    currentTime.value = workshopNow(isMockMode).valueOf()
+  }, 60000)
   fetchSchedule()
   window.addEventListener('resize', handleResize)
 })
 
 onBeforeUnmount(() => {
+  window.clearInterval(clockTimer)
   window.removeEventListener('resize', handleResize)
   hoursChart?.dispose()
 })
 
-watch([machineFilter, statusFilter], () => {
+watch(filteredProcesses, () => {
   nextTick(() => renderHoursChart())
 })
 
-watch(rangeMode, () => {
+watch(rangeMode, mode => {
+  if (mode !== 'focus') focusDate.value = null
   scrollToToday()
 })
 </script>
@@ -581,8 +660,10 @@ watch(rangeMode, () => {
   margin-top: 2px;
 }
 
+.range-controls,
 .head-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }

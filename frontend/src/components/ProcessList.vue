@@ -89,10 +89,10 @@
               @click="handleComplete(row)">
               完工
             </el-button>
-            <el-button size="small" link type="primary" @click="emit('edit', row)">
+            <el-button v-if="authStore.isAdmin" size="small" link type="primary" @click="emit('edit', row)">
               编辑
             </el-button>
-            <el-button size="small" link type="danger" @click="handleDelete(row)">
+            <el-button v-if="authStore.isAdmin" size="small" link type="danger" @click="handleDelete(row)">
               删除
             </el-button>
           </div>
@@ -103,6 +103,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '../stores/auth'
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ProcessStatusTag from './ProcessStatusTag.vue'
@@ -112,6 +113,8 @@ import {
   getModuleLabel,
   normalizeProcessStatus
 } from '../utils/format'
+
+const authStore = useAuthStore()
 
 defineProps({
   processes: {

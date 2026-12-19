@@ -39,13 +39,13 @@
             扫码报工
           </el-button>
           <el-button
-            v-if="normalizeMoldStatus(mold.status) === 'PENDING'"
+            v-if="authStore.isAdmin && normalizeMoldStatus(mold.status) === 'PENDING'"
             type="primary"
             @click="handleStartMold">
             开始生产
           </el-button>
           <el-button
-            v-if="normalizeMoldStatus(mold.status) === 'PROCESSING'"
+            v-if="authStore.isAdmin && normalizeMoldStatus(mold.status) === 'PROCESSING'"
             type="success"
             @click="handleCompleteMold">
             标记完工
@@ -73,7 +73,7 @@
 
           <div class="section-header">
             <div class="section-sub">六大工序模块支持机台派工、计划/实际工时、暂停异常上报并自动联动总进度</div>
-            <el-button type="primary" :icon="Plus" @click="openAddProcess">新增工序</el-button>
+            <el-button v-if="authStore.isAdmin" type="primary" :icon="Plus" @click="openAddProcess">新增工序</el-button>
           </div>
 
           <el-tabs v-model="activeModuleTab" type="card" class="module-tabs">
@@ -121,7 +121,7 @@
                     机台：{{ tr.machineCode || '-' }} · 责任人：{{ tr.owner || '-' }} · {{ formatTime(tr.trialDate) }}
                   </span>
                 </div>
-                <div class="trial-actions">
+                <div v-if="authStore.isAdmin" class="trial-actions">
                   <el-button
                     v-if="tr.issueStatus === 'OPEN'"
                     size="small"
@@ -231,7 +231,7 @@
 
           <div class="section-header">
             <div class="section-sub">点击图纸卡片可查看详情、版本号与源文件链接</div>
-            <el-button type="primary" plain :icon="Plus" @click="openAddBlueprint">新增图纸</el-button>
+            <el-button v-if="authStore.isAdmin" type="primary" plain :icon="Plus" @click="openAddBlueprint">新增图纸</el-button>
           </div>
 
           <BlueprintList :blueprints="blueprints" @updated="fetchData" @edit="openEditBlueprint" />
@@ -291,12 +291,14 @@
             <el-form-item label="计划完成">
               <el-date-picker
                 v-model="processForm.plannedEnd"
+                placeholder="留空按计划工时推算"
                 type="datetime"
                 value-format="YYYY-MM-DDTHH:mm:ss"
                 style="width: 100%" />
             </el-form-item>
           </el-col>
         </el-row>
+        <el-alert v-if="scheduleError" type="error" :title="scheduleError" show-icon :closable="false" />
         <el-form-item v-if="editingProcessId" label="当前状态">
           <el-select v-model="processForm.status" style="width: 100%">
             <el-option label="未开始" value="PENDING" />
@@ -425,6 +427,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '../stores/auth'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -449,6 +452,8 @@ import {
   normalizeMoldStatus,
   normalizeProcessStatus
 } from '../utils/format'
+
+const authStore = useAuthStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -548,6 +553,7 @@ const handleCompleteMold = async () => {
 const processDialogVisible = ref(false)
 const editingProcessId = ref(null)
 const savingProcess = ref(false)
+const scheduleError = ref('')
 const processFormRef = ref(null)
 const processForm = ref({
   name: '',
@@ -576,6 +582,7 @@ const openAddProcess = () => {
     plannedEnd: dayjs().add(2, 'day').format('YYYY-MM-DDTHH:mm:ss'),
     status: 'PENDING'
   }
+  scheduleError.value = ''
   processDialogVisible.value = true
 }
 
@@ -591,6 +598,7 @@ const openEditProcess = (row) => {
     plannedEnd: row.plannedEnd ? dayjs(row.plannedEnd).format('YYYY-MM-DDTHH:mm:ss') : null,
     status: normalizeProcessStatus(row.status)
   }
+  scheduleError.value = ''
   processDialogVisible.value = true
 }
 
@@ -602,17 +610,18 @@ const submitProcess = async () => {
     return
   }
 
+  scheduleError.value = ''
   savingProcess.value = true
   try {
     const payload = {
       moldId: Number(route.params.id),
       name: processForm.value.name,
       moduleType: processForm.value.moduleType,
-      machineCode: processForm.value.machineCode,
+      machineCode: processForm.value.machineCode?.trim().toUpperCase() || '',
       operator: processForm.value.operator,
       plannedHours: processForm.value.plannedHours,
-      plannedStart: processForm.value.plannedStart,
-      plannedEnd: processForm.value.plannedEnd,
+      plannedStart: processForm.value.plannedStart || null,
+      plannedEnd: processForm.value.plannedEnd || null,
       status: editingProcessId.value ? processForm.value.status : undefined
     }
     if (editingProcessId.value) {
@@ -625,7 +634,7 @@ const submitProcess = async () => {
     processDialogVisible.value = false
     await fetchData()
   } catch (error) {
-    ElMessage.error(error.message || '保存工序失败')
+    scheduleError.value = error.message || '保存工序失败'
   } finally {
     savingProcess.value = false
   }

@@ -49,7 +49,7 @@
             </el-button>
           </el-form>
 
-          <div class="quick-demo">
+          <div v-if="isMockMode" class="quick-demo">
             <div class="quick-label">快捷体验账号</div>
             <div class="quick-actions">
               <el-button size="small" plain @click="quickLogin('admin', 'admin123')">

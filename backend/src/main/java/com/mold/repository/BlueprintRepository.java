@@ -9,9 +9,9 @@ import java.util.List;
 @Repository
 public interface BlueprintRepository extends JpaRepository<Blueprint, Long> {
 
-    List<Blueprint> findByMoldId(Long moldId);
+    List<Blueprint> findByMold_Id(Long moldId);
 
-    List<Blueprint> findByMoldIdOrderByCreatedAtDesc(Long moldId);
+    List<Blueprint> findByMold_IdOrderByCreatedAtDesc(Long moldId);
 
-    List<Blueprint> findByMoldIdAndVersion(Long moldId, String version);
+    List<Blueprint> findByMold_IdAndVersion(Long moldId, String version);
 }

@@ -1,3 +1,5 @@
+import dayjs from 'dayjs'
+import { planSchedule, plannedFinish } from '../utils/schedule'
 import { normalizeModuleType, normalizeMoldStatus, normalizeProcessStatus } from '../utils/format'
 
 const STORAGE_KEY = 'mold_lean_mock_v3'
@@ -485,7 +487,49 @@ export const moldMock = {
   }
 }
 
+function validateSchedule(processes, item, previous) {
+  item.machineCode = (item.machineCode || '').trim().toUpperCase()
+  const completed = item.status === 'COMPLETED'
+  if (previous && item.machineCode === (previous.machineCode || '').trim().toUpperCase()
+    && item.plannedStart === previous.plannedStart && item.plannedEnd === previous.plannedEnd
+    && item.plannedHours === previous.plannedHours && completed === (previous.status === 'COMPLETED')) {
+    return
+  }
+  if (item.plannedHours != null && (!Number.isFinite(item.plannedHours) || item.plannedHours <= 0)) {
+    throw new Error('计划工时必须大于 0')
+  }
+  if (item.plannedStart == null) {
+    if (item.plannedEnd != null) throw new Error('请填写计划开始时间')
+    return
+  }
+  const end = plannedFinish(item)
+  if (!(end > item.plannedStart)) throw new Error('计划完成时间必须晚于计划开始时间')
+  if (!item.machineCode || completed) return
+
+  const other = processes.find(p => p.id !== item.id && normalizeProcessStatus(p.status) !== 'COMPLETED'
+    && p.machineCode?.trim().toUpperCase() === item.machineCode && p.plannedStart != null
+    && p.plannedStart < end && plannedFinish(p) > item.plannedStart)
+  if (other) {
+    const format = time => dayjs(time).format('YYYY-MM-DD HH:mm:ss')
+    throw new Error(`机台 ${item.machineCode} 排程冲突：${other.moldCode}「${other.name}」已占用 ${format(other.plannedStart)} 至 ${format(plannedFinish(other))}`)
+  }
+}
+
 export const processMock = {
+  applySchedule(changes, startAt, moldId) {
+    const state = loadState()
+    const { rows } = planSchedule(state.processes, state.molds, startAt, moldId)
+    if (dayjs(startAt).isBefore(dayjs()) ||
+        JSON.stringify(rows.map(row => row.change)) !== JSON.stringify(changes)) {
+      throw new Error('排程数据已变化或起点已过，请刷新预览')
+    }
+    for (const { task, change } of rows) {
+      task.plannedStart = dayjs(change.start).valueOf()
+      task.plannedEnd = dayjs(change.end).valueOf()
+    }
+    for (const { task } of rows) validateSchedule(state.processes, task)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  },
   getSchedule() {
     const state = loadState()
     return clone(state.processes)
@@ -520,8 +564,8 @@ export const processMock = {
       machineCode: data.machineCode || '',
       plannedHours: data.plannedHours !== undefined && data.plannedHours !== null ? Number(data.plannedHours) : null,
       actualHours: 0,
-      plannedStart: data.plannedStart ? new Date(data.plannedStart).getTime() : Date.now(),
-      plannedEnd: data.plannedEnd ? new Date(data.plannedEnd).getTime() : Date.now() + 2 * day,
+      plannedStart: data.plannedStart ? new Date(data.plannedStart).getTime() : null,
+      plannedEnd: data.plannedEnd ? new Date(data.plannedEnd).getTime() : null,
       status: normalizeProcessStatus(data.status || 'PENDING'),
       startTime: null,
       pausedAt: null,
@@ -534,6 +578,7 @@ export const processMock = {
       item.startTime = Date.now()
       item.endTime = Date.now()
     }
+    validateSchedule(state.processes, item)
     state.processes.push(item)
     recalculateMold(state, item.moldId)
     saveState(state)
@@ -543,11 +588,12 @@ export const processMock = {
     const state = loadState()
     const item = state.processes.find(p => p.id === Number(id))
     if (!item) throw new Error(`工序不存在，id: ${id}`)
+    const previous = { ...item }
     item.name = data.name
     item.moduleType = normalizeModuleType(data.moduleType)
     item.operator = data.operator || ''
     if (data.machineCode !== undefined) item.machineCode = data.machineCode
-    if (data.plannedHours !== undefined) item.plannedHours = data.plannedHours !== null ? Number(data.plannedHours) : null
+    if (data.plannedHours != null) item.plannedHours = Number(data.plannedHours)
     if (data.plannedStart !== undefined) item.plannedStart = data.plannedStart ? new Date(data.plannedStart).getTime() : null
     if (data.plannedEnd !== undefined) item.plannedEnd = data.plannedEnd ? new Date(data.plannedEnd).getTime() : null
     if (data.exceptionNote !== undefined) item.exceptionNote = data.exceptionNote
@@ -571,6 +617,7 @@ export const processMock = {
         item.endTime = Date.now()
       }
     }
+    validateSchedule(state.processes, item, previous)
     recalculateMold(state, item.moldId)
     saveState(state)
     return clone(item)
@@ -957,9 +1004,8 @@ export const authMock = {
     if (!token) throw new Error('未登录或登录已过期')
     const state = loadState()
     const users = state.users || createSeedState().users
-    const parts = token.split('-')
-    const id = Number(parts[2])
-    const found = users.find(u => u.id === id) || users[0]
+    const found = users.find(u => token === `mock-jwt-${u.id}-${u.username}`)
+    if (!found) throw new Error('未登录或登录已过期')
     return { id: found.id, username: found.username, fullName: found.fullName, role: found.role }
   }
 }

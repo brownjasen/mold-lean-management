@@ -62,7 +62,13 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/actuator/health"
                         ).permitAll()
-                        .anyRequest().authenticated()
+                        .requestMatchers(HttpMethod.GET, "/**").authenticated()
+                        .requestMatchers(HttpMethod.POST,
+                                "/processes/{id}/start", "/processes/{id}/pause",
+                                "/processes/{id}/resume", "/processes/{id}/complete",
+                                "/materials/{id}/in", "/materials/{id}/out", "/trials"
+                        ).hasAnyRole("ADMIN", "OPERATOR")
+                        .anyRequest().hasRole("ADMIN")
                 )
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) -> {

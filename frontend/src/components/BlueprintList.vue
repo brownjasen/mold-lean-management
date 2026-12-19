@@ -22,8 +22,8 @@
 
         <div class="bp-footer" @click.stop>
           <el-button size="small" link type="primary" @click="openPreview(bp)">预览</el-button>
-          <el-button size="small" link type="primary" @click="emit('edit', bp)">编辑</el-button>
-          <el-button size="small" link type="danger" @click="handleDelete(bp)">删除</el-button>
+          <el-button v-if="authStore.isAdmin" size="small" link type="primary" @click="emit('edit', bp)">编辑</el-button>
+          <el-button v-if="authStore.isAdmin" size="small" link type="danger" @click="handleDelete(bp)">删除</el-button>
         </div>
       </div>
     </div>
@@ -59,11 +59,14 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '../stores/auth'
 import { ref } from 'vue'
 import { Document } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { blueprintApi } from '../api'
 import { formatTime } from '../utils/format'
+
+const authStore = useAuthStore()
 
 defineProps({
   blueprints: {

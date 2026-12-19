@@ -3,6 +3,7 @@ package com.mold.controller;
 import com.mold.dto.ApiResponse;
 import com.mold.dto.ProcessPauseRequest;
 import com.mold.dto.ProcessRequest;
+import com.mold.dto.SchedulePlan;
 import com.mold.entity.Process;
 import com.mold.entity.Process.ModuleType;
 import com.mold.service.ProcessService;
@@ -22,6 +23,12 @@ public class ProcessController {
     @GetMapping("/schedule")
     public ApiResponse<List<Process>> getSchedule() {
         return ApiResponse.success(processService.getAllScheduleProcesses());
+    }
+
+    @PutMapping("/schedule")
+    public ApiResponse<Void> applySchedule(@Valid @RequestBody SchedulePlan plan) {
+        processService.applySchedule(plan);
+        return ApiResponse.success("排程已更新", null);
     }
 
     @GetMapping("/mold/{moldId}")

@@ -9,7 +9,7 @@
       <div class="head-actions">
         <el-button :icon="Cellphone" @click="router.push('/scan')">扫码报工</el-button>
         <el-button :icon="Download" @click="handleExport">导出 CSV</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreateDialog">新建模具</el-button>
+        <el-button v-if="authStore.isAdmin" type="primary" :icon="Plus" @click="openCreateDialog">新建模具</el-button>
       </div>
     </div>
 
@@ -185,10 +185,10 @@
               <el-button size="small" plain @click="router.push(`/scan/${row.id}`)">
                 报工
               </el-button>
-              <el-button size="small" link type="primary" @click="openEditDialog(row)">
+              <el-button v-if="authStore.isAdmin" size="small" link type="primary" @click="openEditDialog(row)">
                 编辑
               </el-button>
-              <el-button size="small" link type="danger" @click="handleDeleteMold(row)">
+              <el-button v-if="authStore.isAdmin" size="small" link type="danger" @click="handleDeleteMold(row)">
                 删除
               </el-button>
             </div>
@@ -302,6 +302,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '../stores/auth'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -330,6 +331,8 @@ import {
   getPriorityMeta,
   normalizeMoldStatus
 } from '../utils/format'
+
+const authStore = useAuthStore()
 
 const router = useRouter()
 

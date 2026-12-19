@@ -6,7 +6,7 @@ import {
   blueprintMock,
   materialMock,
   trialMock,
-  resetMockData
+  resetMockData as resetDemoData
 } from '../mock'
 
 export const TOKEN_KEY = 'mold_lean_token'
@@ -57,7 +57,16 @@ request.interceptors.response.use(
   }
 )
 
-export { resetMockData }
+function adminMock(mock) {
+  const user = authMock.me(localStorage.getItem(TOKEN_KEY))
+  if (user.role !== 'ADMIN') throw new Error('权限不足')
+  return mock
+}
+
+export function resetMockData() {
+  const reset = adminMock(resetDemoData)
+  return reset()
+}
 
 // ==================== 认证 API ====================
 export const authApi = {
@@ -90,33 +99,37 @@ export const moldApi = {
     return request.get('/molds/statistics')
   },
   async create(data) {
-    if (isMockMode) return moldMock.create(data)
+    if (isMockMode) return adminMock(moldMock).create(data)
     return request.post('/molds', data)
   },
   async update(id, data) {
-    if (isMockMode) return moldMock.update(id, data)
+    if (isMockMode) return adminMock(moldMock).update(id, data)
     return request.put(`/molds/${id}`, data)
   },
   async delete(id) {
-    if (isMockMode) return moldMock.delete(id)
+    if (isMockMode) return adminMock(moldMock).delete(id)
     return request.delete(`/molds/${id}`)
   },
   async start(id) {
-    if (isMockMode) return moldMock.start(id)
+    if (isMockMode) return adminMock(moldMock).start(id)
     return request.post(`/molds/${id}/start`)
   },
   async complete(id) {
-    if (isMockMode) return moldMock.complete(id)
+    if (isMockMode) return adminMock(moldMock).complete(id)
     return request.post(`/molds/${id}/complete`)
   },
   async updateProgress(id, progress) {
-    if (isMockMode) return moldMock.updateProgress(id, progress)
+    if (isMockMode) return adminMock(moldMock).updateProgress(id, progress)
     return request.put(`/molds/${id}/progress`, null, { params: { progress } })
   }
 }
 
 // ==================== 工序 API ====================
 export const processApi = {
+  async applySchedule(changes, startAt, moldId) {
+    if (isMockMode) return adminMock(processMock).applySchedule(changes, startAt, moldId)
+    return request.put('/processes/schedule', { changes })
+  },
   async getSchedule() {
     if (isMockMode) return processMock.getSchedule()
     return request.get('/processes/schedule')
@@ -134,15 +147,15 @@ export const processApi = {
     return request.get(`/processes/${id}`)
   },
   async create(data) {
-    if (isMockMode) return processMock.create(data)
+    if (isMockMode) return adminMock(processMock).create(data)
     return request.post('/processes', data)
   },
   async update(id, data) {
-    if (isMockMode) return processMock.update(id, data)
+    if (isMockMode) return adminMock(processMock).update(id, data)
     return request.put(`/processes/${id}`, data)
   },
   async delete(id) {
-    if (isMockMode) return processMock.delete(id)
+    if (isMockMode) return adminMock(processMock).delete(id)
     return request.delete(`/processes/${id}`)
   },
   async start(id) {
@@ -174,15 +187,15 @@ export const blueprintApi = {
     return request.get(`/blueprints/${id}`)
   },
   async create(data) {
-    if (isMockMode) return blueprintMock.create(data)
+    if (isMockMode) return adminMock(blueprintMock).create(data)
     return request.post('/blueprints', data)
   },
   async update(id, data) {
-    if (isMockMode) return blueprintMock.update(id, data)
+    if (isMockMode) return adminMock(blueprintMock).update(id, data)
     return request.put(`/blueprints/${id}`, data)
   },
   async delete(id) {
-    if (isMockMode) return blueprintMock.delete(id)
+    if (isMockMode) return adminMock(blueprintMock).delete(id)
     return request.delete(`/blueprints/${id}`)
   }
 }
@@ -206,15 +219,15 @@ export const materialApi = {
     return request.get('/materials/search', { params: { keyword } })
   },
   async create(data) {
-    if (isMockMode) return materialMock.create(data)
+    if (isMockMode) return adminMock(materialMock).create(data)
     return request.post('/materials', data)
   },
   async update(id, data) {
-    if (isMockMode) return materialMock.update(id, data)
+    if (isMockMode) return adminMock(materialMock).update(id, data)
     return request.put(`/materials/${id}`, data)
   },
   async delete(id) {
-    if (isMockMode) return materialMock.delete(id)
+    if (isMockMode) return adminMock(materialMock).delete(id)
     return request.delete(`/materials/${id}`)
   },
   async inStock(id, data) {
@@ -246,19 +259,22 @@ export const trialApi = {
     return request.get(`/trials/mold/${moldId}`)
   },
   async create(data) {
-    if (isMockMode) return trialMock.create(data)
+    if (isMockMode) {
+      const user = authMock.me(localStorage.getItem(TOKEN_KEY))
+      return trialMock.create(user.role === 'ADMIN' ? data : { ...data, issueStatus: null })
+    }
     return request.post('/trials', data)
   },
   async update(id, data) {
-    if (isMockMode) return trialMock.update(id, data)
+    if (isMockMode) return adminMock(trialMock).update(id, data)
     return request.put(`/trials/${id}`, data)
   },
   async updateStatus(id, issueStatus) {
-    if (isMockMode) return trialMock.updateStatus(id, issueStatus)
+    if (isMockMode) return adminMock(trialMock).updateStatus(id, issueStatus)
     return request.patch(`/trials/${id}/status`, { issueStatus })
   },
   async delete(id) {
-    if (isMockMode) return trialMock.delete(id)
+    if (isMockMode) return adminMock(trialMock).delete(id)
     return request.delete(`/trials/${id}`)
   }
 }

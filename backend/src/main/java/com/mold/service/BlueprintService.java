@@ -20,7 +20,7 @@ public class BlueprintService {
     private final MoldRepository moldRepository;
 
     public List<Blueprint> getBlueprintsByMoldId(Long moldId) {
-        return blueprintRepository.findByMoldIdOrderByCreatedAtDesc(moldId);
+        return blueprintRepository.findByMold_IdOrderByCreatedAtDesc(moldId);
     }
 
     public Blueprint getBlueprintById(Long id) {

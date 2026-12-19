@@ -7,6 +7,7 @@ import com.mold.entity.TrialRecord.IssueStatus;
 import com.mold.service.TrialRecordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -30,7 +31,12 @@ public class TrialRecordController {
 
     @Operation(summary = "新增试模记录")
     @PostMapping
-    public ApiResponse<TrialRecord> create(@Valid @RequestBody TrialRecordRequest request) {
+    public ApiResponse<TrialRecord> create(@Valid @RequestBody TrialRecordRequest request,
+                                           HttpServletRequest httpRequest) {
+        if (!httpRequest.isUserInRole("ADMIN")) {
+            // 操作员只登记试模结论，由服务按结论确定初始状态。
+            request.setIssueStatus(null);
+        }
         return ApiResponse.success("试模记录已登记", trialRecordService.create(request));
     }
 

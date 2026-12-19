@@ -85,7 +85,7 @@ const handleLogout = () => {
           </el-tag>
 
           <el-button
-            v-if="isMockMode"
+            v-if="isMockMode && authStore.isAdmin"
             size="small"
             plain
             :icon="RefreshRight"

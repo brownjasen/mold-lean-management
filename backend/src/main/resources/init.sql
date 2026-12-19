@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS mold (
 -- ============================================
 -- 创建工序表
 -- ============================================
+CREATE TABLE IF NOT EXISTS machine_schedule_lock (
+    machine_code VARCHAR(50) PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='机台排程事务锁';
+
 CREATE TABLE IF NOT EXISTS `process` (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
     mold_id BIGINT NOT NULL COMMENT '模具ID',
@@ -219,4 +223,4 @@ INSERT INTO material (id, code, name, specification, unit, current_stock, safety
 (7, 'M007', '导套', 'Φ25', '个', 90, 50, '2023-11-01 10:00:00', '2023-11-19 10:00:00'),
 (8, 'M008', '顶针', 'Φ10*200', '根', 60, 40, '2023-11-01 10:00:00', '2023-11-19 10:00:00'),
 (9, 'M009', '回位销', 'Φ12*50', '个', 25, 30, '2023-11-01 10:00:00', '2023-11-19 10:00:00'),
-(10, 'M010', '润滑油', '桶', 5, 10, '2023-11-01 10:00:00', '2023-11-19 10:00:00');
+(10, 'M010', '润滑油', '工业级', '桶', 5, 10, '2023-11-01 10:00:00', '2023-11-19 10:00:00');

@@ -8,7 +8,7 @@
       <div class="head-actions">
         <el-button :icon="Tickets" @click="openAllTransactions">出入库流水</el-button>
         <el-button :icon="Download" @click="handleExport">导出 CSV</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreateMaterial">新增物料</el-button>
+        <el-button v-if="authStore.isAdmin" type="primary" :icon="Plus" @click="openCreateMaterial">新增物料</el-button>
       </div>
     </div>
 
@@ -120,10 +120,10 @@
               <el-button size="small" link type="primary" @click="openMaterialTransactions(row)">
                 流水
               </el-button>
-              <el-button size="small" link type="primary" @click="openEditMaterial(row)">
+              <el-button v-if="authStore.isAdmin" size="small" link type="primary" @click="openEditMaterial(row)">
                 编辑
               </el-button>
-              <el-button size="small" link type="danger" @click="handleDeleteMaterial(row)">
+              <el-button v-if="authStore.isAdmin" size="small" link type="danger" @click="handleDeleteMaterial(row)">
                 删除
               </el-button>
             </div>
@@ -280,6 +280,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '../stores/auth'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -294,6 +295,8 @@ import {
 import dayjs from 'dayjs'
 import { materialApi, moldApi } from '../api'
 import { exportToCsv, formatCurrency, formatTime } from '../utils/format'
+
+const authStore = useAuthStore()
 
 const loading = ref(false)
 const materials = ref([])
